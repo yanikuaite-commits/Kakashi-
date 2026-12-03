@@ -2,16 +2,16 @@
  * Relógio de Moçambique (Africa/Maputo, UTC+2).
  *
  * Vive num ficheiro próprio porque o dia local é a chave de dois sistemas que
- * não podem importar-se um ao outro: os créditos (`src/services/credits.js`) e
- * as assinaturas (`src/services/subscriptions.js`). O `credits.js` reexporta
+ * não podem importar-se um ao outro. O relógio é a base do anti-flood e das
+ * datas de expiração do VIP.
  * estas funções, por isso quem já as importava de lá continua a funcionar.
  *
  * @author Dev Yanik
  */
-import { CREDITS_TIMEZONE } from "../config.js";
+import { BOT_TIMEZONE } from "../config.js";
 
 const maputoFormatter = new Intl.DateTimeFormat("en-CA", {
-  timeZone: CREDITS_TIMEZONE,
+  timeZone: BOT_TIMEZONE,
   year: "numeric",
   month: "2-digit",
   day: "2-digit",

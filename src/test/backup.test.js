@@ -25,15 +25,14 @@ test("backup com pedido explícito leva a sessão do WhatsApp", async () => {
   assert.ok(entries.includes("assets/auth/baileys"));
 });
 
-test("o arquivo de dados leva os créditos e os pagamentos pendentes", async () => {
+test("o arquivo de dados leva o VIP", async () => {
   const entries = await backupEntries({ includeAuth: false });
   assert.ok(entries.includes("database"));
 
-  // A pasta `database/` carrega credits.json e pending-recharges.json: as
-  // funções abaixo leem exatamente esses ficheiros.
+  // A pasta `database/` carrega vip.json e group-plans.json: as funções
+  // abaixo leem exatamente esses ficheiros.
   const database = await import("../utils/database.js");
-  assert.equal(typeof database.readCreditsAccounts, "function");
-  assert.equal(typeof database.readPendingRecharges, "function");
+  assert.equal(typeof database.readVip, "function");
   assert.equal(typeof database.isBotEnabled, "function");
 });
 
@@ -76,7 +75,7 @@ test("o comando .restore documenta a opção da sessão", async () => {
 async function arquivoFalso({ comSessao }) {
   const src = path.join(os.tmpdir(), `fake-src-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   await fs.mkdir(path.join(src, "database"), { recursive: true });
-  await fs.writeFile(path.join(src, "database", "credits.json"), '{"a":{"balance":5}}');
+  await fs.writeFile(path.join(src, "database", "vip.json"), '{"users":{}}');
   if (comSessao) {
     await fs.mkdir(path.join(src, "assets", "auth", "baileys"), { recursive: true });
     await fs.writeFile(path.join(src, "assets", "auth", "baileys", "creds.json"), '{"privada":true}');
@@ -100,7 +99,7 @@ test("restauro sem autorização restaura os dados e IGNORA a sessão do arquivo
 
     assert.equal(result.includesSession, false);
     assert.ok(
-      await fs.stat(path.join(target, "database", "credits.json")),
+      await fs.stat(path.join(target, "database", "vip.json")),
       "os dados têm de ser restaurados",
     );
     await assert.rejects(

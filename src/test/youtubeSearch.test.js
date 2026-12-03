@@ -36,11 +36,11 @@ test("filtra canais, vídeos inválidos e retorna no máximo cinco resultados", 
     artist: "Canal",
   });
   const formatted = formatYouTubeResult(results[0], 0);
-  assert.match(formatted, /┌─〔 📥 \*KAKASHI BOT • DOWNLOAD • RESULTADO 1\* 〕─┐/);
+  assert.match(formatted, /╭━━ ༺ 📥 \*KAKASHI BOT • DOWNLOAD • RESULTADO 1\* ༻ ━━╮/);
   assert.match(formatted, /📌 \*Título:\* Vídeo 1/);
   assert.match(formatted, /⏳ \*Duração:\* 3:00/);
   assert.match(formatted, /🔗 \*Link:\* https:\/\/www.youtube.com\/watch\?v=sample00000/);
-  assert.ok(formatted.endsWith("✦ Constelado por Yanik Uaite ✦"));
+  assert.ok(formatted.endsWith("༺ ✦ ᴋᴀᴋᴀsʜɪ ʙᴏᴛ • sʏsᴛᴇᴍ ᴢᴇʀᴏ ᴠ1.0.0 ✦ ༻"));
 });
 
 test("cada resultado envia foto e texto separados e continua sem foto", async () => {

@@ -6,7 +6,6 @@ import {
 } from "../config.js";
 import { downloadWithGenDownload } from "../utils/genDownloader.js";
 import { errorLog } from "../utils/logger.js";
-import { chargeMediaCredits } from "./credits.js";
 import { withDownloadSlot } from "./downloadQueue.js";
 import { announceDownload } from "./kakashiVoice.js";
 import { searchYouTube } from "./youtube-search.js";
@@ -87,20 +86,6 @@ export async function handlePendingDocOffer({
 }
 
 /**
- * Mídias longas/pesadas gastam créditos extras depois do download.
- * Fora de uma sessão de usuário (ex: dono do bot) nada é cobrado.
- */
-async function settleMediaCredits(command, result) {
-  await chargeMediaCredits({
-    command,
-    bytes: result?.fileSize,
-    seconds: result?.duration,
-  });
-
-  return result;
-}
-
-/**
  * Escolhe o downloader: yt-dlp (local, recomendado em Docker) quando
  * disponível, com fallback automático para a API GenDownload.
  *
@@ -135,7 +120,7 @@ async function runDownloader(source, options) {
 export async function downloadVideo(source, height = DEFAULT_VIDEO_HEIGHT) {
   const result = await downloadMedia(source, { height });
 
-  return settleMediaCredits("vídeo", result);
+  return result;
 }
 
 /**
@@ -152,7 +137,7 @@ export async function downloadYouTubeVideo(source, height = DEFAULT_VIDEO_HEIGHT
     return runYouTubeDownloader(source, height);
   });
 
-  return settleMediaCredits("vídeo", result);
+  return result;
 }
 
 async function runYouTubeDownloader(source, height) {
@@ -175,7 +160,7 @@ async function runYouTubeDownloader(source, height) {
 export async function downloadAudio(source) {
   const result = await downloadMedia(source, { audio: true });
 
-  return settleMediaCredits("áudio", result);
+  return result;
 }
 
 export async function resolveDownloadSource(command, value, search = searchYouTube) {

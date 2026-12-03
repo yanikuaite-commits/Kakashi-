@@ -56,9 +56,8 @@ const BOT_STATE_FILE = "bot-state";
 const PRIVATE_WHITELIST_FILE = "private-whitelist";
 const BACKUP_STATE_FILE = "backup-state";
 const BLOCKED_COMMANDS_FILE = "blocked-commands";
-const CREDITS_FILE = "credits";
-const SUBSCRIPTIONS_FILE = "subscriptions";
-const PENDING_RECHARGES_FILE = "pending-recharges";
+const VIP_FILE = "vip";
+const GROUP_PLANS_FILE = "group-plans";
 const RATE_LIMIT_FILE = "rate-limit";
 const BLACKLIST_FILE = "blacklist";
 const ACTIVITY_FILE = "activity";
@@ -138,12 +137,12 @@ export function writeJSON(jsonFile, data, formatIfNotExists = []) {
  *
  * O disco continua a ser a cache de leitura (é o que os 69 chamadores síncronos
  * e os testes leem), e um destino remoto passa a ser durável: sem isto, um
- * deploy num host de disco efémero apagava créditos, assinaturas e pareamento.
+ * deploy num host de disco efémero apagava o VIP, os planos e o pareamento.
  *
  * Qual destino está ativo é decidido em `src/services/remoteStore.js`, por isso
  * este ficheiro não sabe se grava no Mongo ou no Turso.
  *
- * As escritas são agrupadas (debounce) porque o anti-flood e os créditos
+ * As escritas são agrupadas (debounce) porque o anti-flood e os planos
  * escrevem em rajada; um pedido por escrita multiplicaria round-trips.
  * ══════════════════════════════════════════════════════════════════════════ */
 
@@ -1202,39 +1201,27 @@ export function getGithubToken() {
 }
 
 /**
- * Contas de créditos por usuário (chave = LID/JID).
- * A regra de negócio fica em src/services/credits.js.
+ * VIP privado por usuário (chave = LID/JID). Só vale no privado; a regra de
+ * negócio fica em src/services/vip.js.
  */
-export function readCreditsAccounts() {
-  return readJSON(CREDITS_FILE, {});
+export function readVip() {
+  return readJSON(VIP_FILE, { users: {} });
 }
 
-export function saveCreditsAccounts(accounts) {
-  writeJSON(CREDITS_FILE, accounts, {});
+export function saveVip(vip) {
+  writeJSON(VIP_FILE, vip, { users: {} });
 }
 
 /**
- * Assinaturas ativas por usuário (chave = LID/JID).
- * A regra de negócio fica em src/services/subscriptions.js.
+ * Planos VIP de grupo (chave = JID do grupo). O grupo inteiro usa o bot
+ * enquanto o plano estiver ativo; a regra fica em src/services/groupPlans.js.
  */
-export function readSubscriptions() {
-  return readJSON(SUBSCRIPTIONS_FILE, {});
+export function readGroupPlans() {
+  return readJSON(GROUP_PLANS_FILE, { groups: {} });
 }
 
-export function saveSubscriptions(subscriptions) {
-  writeJSON(SUBSCRIPTIONS_FILE, subscriptions, {});
-}
-
-/**
- * Transações de pagamento pendentes de confirmação do dono (chave = id da
- * transação). A regra de negócio fica em src/services/recharges.js.
- */
-export function readPendingRecharges() {
-  return readJSON(PENDING_RECHARGES_FILE, {});
-}
-
-export function savePendingRecharges(recharges) {
-  writeJSON(PENDING_RECHARGES_FILE, recharges, {});
+export function saveGroupPlans(plans) {
+  writeJSON(GROUP_PLANS_FILE, plans, { groups: {} });
 }
 
 /**

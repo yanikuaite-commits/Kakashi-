@@ -57,7 +57,7 @@ const DESCRICOES = {
   admin: "👮 Administração do grupo: ban, mute, avisos e limpeza.",
   sticker: "🎨 Figurinhas: cria, renomeia e gera com IA.",
   ia: "🤖 Inteligência artificial para perguntas, imagens e voz.",
-  creditos: "💳 Saldo, custos e histórico dos seus créditos.",
+  creditos: "⭐ VIP privado por dias e planos do grupo.",
   dono: "👑 Dono do bot: estado, backup e configuração.",
   dev: "🧑‍💻 Exemplos de envio de mensagens para quem desenvolve comandos.",
 };
@@ -433,20 +433,11 @@ export const FUNCTIONS = [
     entrada: "uma fala (chidori, pedido, video ou musica)",
   }),
   entry("creditos", "conta", "conta", {
-    titulo: "Meu saldo",
-    icone: "💳",
-    descricao: "Mostra saldo e estatísticas dos teus créditos.",
+    titulo: "Meu VIP",
+    icone: "⭐",
+    descricao: "Mostra o VIP privado ou o plano VIP do grupo.",
     guia: "Não precisa enviar nada.",
     aceita: "nenhum",
-    exemplo: "",
-  }),
-  entry("creditos", "conta-custos", "conta", {
-    titulo: "Tabela de custos",
-    icone: "📊",
-    descricao: "Mostra quanto custa cada função.",
-    guia: "Não precisa enviar nada.",
-    aceita: "nenhum",
-    args: "custos",
     exemplo: "",
   }),
 
@@ -485,7 +476,7 @@ export const FUNCTIONS = [
     ["abrir", "Abrir grupo", "Abre o grupo para todos."],
     ["fechar", "Fechar grupo", "Fecha o grupo (só admins falam)."],
     ["link-grupo", "Link do grupo", "Envia o link de convite do grupo."],
-    ["saldo", "Saldo do grupo", "Mostra o saldo de créditos do grupo."],
+    ["saldo", "Saldo da API", "Mostra o saldo de requests da Spider X API."],
     ["limpar-chat", "Limpar chat", "Limpa as mensagens do bot no chat."],
   ].map(([comando, titulo, descricao]) =>
     entry("admin", comando, comando, {
@@ -537,7 +528,6 @@ export const FUNCTIONS = [
     ["block-command", "Bloquear comando", "Envie o nome do comando a bloquear."],
     ["unblock-command", "Desbloquear comando", "Envie o nome do comando a desbloquear."],
     ["set-prefix", "Mudar prefixo", "Envie o novo símbolo de prefixo."],
-    ["recarregar", "Adicionar créditos", "Envie: créditos @usuario."],
   ].map(([comando, titulo, guia]) =>
     entry("dono", comando, comando, {
       titulo,
@@ -572,20 +562,11 @@ export const FUNCTIONS = [
     exemplo: "Duna A Profecia",
   }),
 
-  /* ═══════════ CRÉDITOS (pagamento e tabelas) ═══════════ */
-  entry("creditos", "pagamento", "pagamento", {
-    titulo: "Como pagar",
-    icone: "💳",
-    descricao: "Mostra os números de e-mola e m-pesa para recarregar.",
-    guia: "Não precisa enviar nada.",
-    aceita: "nenhum",
-    exemplo: "",
-  }),
+  /* ═══════════ VIP (estado e tabela principal) ═══════════ */
   ...[
-    ["tabela", "Tabelas de preços", "Mostra as duas tabelas (planos e pacotes)."],
-    ["tabela-dias", "Planos por dias", "Mostra a tabela de planos por dias."],
-    ["tabela-creditos", "Pacotes de créditos", "Mostra a tabela de pacotes de créditos."],
-    ["help", "Ajuda", "Ajuda sobre comandos e sobre os créditos."],
+    ["conta", "Estado do VIP", "Mostra o VIP privado ou o plano do grupo."],
+    ["tabela", "Tabela de planos", "Mostra a tabela principal de planos."],
+    ["help", "Ajuda", "Ajuda sobre comandos, VIP privado e VIP de grupo."],
   ].map(([comando, titulo, descricao]) =>
     entry("creditos", comando, comando, {
       titulo,
@@ -635,6 +616,22 @@ export const FUNCTIONS = [
     aceita: "nenhum",
     exemplo: "",
   }),
+  entry("admin", "pedir-ativacao", "pedir-ativacao", {
+    titulo: "Pedir VIP do grupo",
+    icone: "📩",
+    descricao: "Pede ao dono do bot para ativar o VIP deste grupo.",
+    guia: "Não precisa enviar nada.",
+    aceita: "nenhum",
+    exemplo: "",
+  }),
+  entry("admin", "grupo-status", "grupo-status", {
+    titulo: "Estado do VIP do grupo",
+    icone: "⭐",
+    descricao: "Mostra se o grupo tem VIP ativo e quantos dias restam.",
+    guia: "Não precisa enviar nada.",
+    aceita: "nenhum",
+    exemplo: "",
+  }),
   ...[
     ["auto-responder", "Auto-responder", "Ativa (1) ou desativa (0) o auto-responder."],
     ["add-auto-responder", "Adicionar resposta", "Envie: termo / resposta."],
@@ -652,7 +649,7 @@ export const FUNCTIONS = [
     }),
   ),
 
-  /* ═══════════ DONO (painel, pagamentos, configuração) ═══════════ */
+  /* ═══════════ DONO (painel, VIP e configuração) ═══════════ */
   entry("dono", "painel", "painel", {
     titulo: "Painel de administração",
     icone: "📊",
@@ -690,26 +687,42 @@ export const FUNCTIONS = [
     aceita: "midia",
     exemplo: "imagem",
   }),
-  entry("dono", "recarga-confirmar", "recarga-confirmar", {
-    titulo: "Confirmar pagamento",
-    icone: "✅",
-    descricao: "Confirma um pagamento e adiciona os créditos.",
-    guia: "Envie o ID da transação (e, se quiseres, os créditos).",
+  entry("dono", "ativar-grupo", "ativar-grupo", {
+    titulo: "Ativar VIP do grupo",
+    icone: "👥",
+    descricao: "Ativa ou renova o VIP do grupo atual por dias.",
+    guia: "Use dentro do grupo, indicando os dias.",
     aceita: "texto",
-    exemplo: "MP250101.1234",
+    exemplo: "30",
   }),
-  entry("dono", "recarga-recusar", "recarga-recusar", {
-    titulo: "Recusar pagamento",
-    icone: "❌",
-    descricao: "Recusa um pagamento e cancela a transação.",
-    guia: "Envie o ID da transação.",
+  entry("dono", "grupos-ativos", "grupos-ativos", {
+    titulo: "Grupos VIP ativos",
+    icone: "📋",
+    descricao: "Lista os grupos com VIP ativo e os dias restantes.",
+    guia: "Não precisa enviar nada.",
+    aceita: "nenhum",
+    exemplo: "",
+  }),
+  entry("dono", "vip-ativar", "vip-ativar", {
+    titulo: "Ativar VIP privado",
+    icone: "⭐",
+    descricao: "Ativa ou renova o VIP privado de um usuário.",
+    guia: "Envie os dias e mencione o usuário.",
     aceita: "texto",
-    exemplo: "MP250101.1234",
+    exemplo: "30 @usuario",
   }),
-  entry("dono", "recargas-pendentes", "recargas-pendentes", {
-    titulo: "Pagamentos pendentes",
-    icone: "🧾",
-    descricao: "Lista os pagamentos à espera de confirmação.",
+  entry("dono", "vip-remover", "vip-remover", {
+    titulo: "Remover VIP privado",
+    icone: "🚫",
+    descricao: "Remove o VIP privado de um usuário.",
+    guia: "Mencione o usuário ou responda a uma mensagem dele.",
+    aceita: "texto",
+    exemplo: "@usuario",
+  }),
+  entry("dono", "vips-ativos", "vips-ativos", {
+    titulo: "VIPs privados ativos",
+    icone: "📋",
+    descricao: "Lista os VIPs privados ativos e os dias restantes.",
     guia: "Não precisa enviar nada.",
     aceita: "nenhum",
     exemplo: "",
@@ -733,7 +746,6 @@ export const FUNCTIONS = [
     exemplo: "on",
   }),
   ...[
-    ["remover-creditos", "Remover créditos", "Envie: créditos @usuario (ou 'tudo')."],
     ["banir", "Banir do bot", "Envie: lid [1h|1d|7d|30d] [motivo]."],
     ["set-prefix", "Mudar prefixo", "Envie o novo símbolo de prefixo."],
     ["set-github-token", "Chave do GitHub", "Envie a chave do backup (ou 'remover')."],

@@ -15,8 +15,8 @@ const chatId = "menu-test@g.us";
 test("menu principal mostra navegação curta e pesquisa fica nos downloads", () => {
   const main = menuMessage(chatId, "", "Pessoa *legal*");
   assert.match(main, /\*Usuário:\* Pessoa legal/);
-  assert.match(main, /┌─〔 🌐 \*KAKASHI BOT • MENU\* 〕─┐/);
-  assert.ok(main.endsWith("✦ Constelado por Yanik Uaite ✦"));
+  assert.match(main, /╭━━ ༺ 🌐 \*KAKASHI BOT • MENU\* ༻ ━━╮/);
+  assert.ok(main.endsWith("༺ ✦ ᴋᴀᴋᴀsʜɪ ʙᴏᴛ • sʏsᴛᴇᴍ ᴢᴇʀᴏ ᴠ1.0.0 ✦ ༻"));
   assert.match(main, /\.menu download/);
   assert.doesNotMatch(main, /\.yt-mp4/);
   assert.match(menuMessage(chatId, "download"), /\.yt <termo>/);

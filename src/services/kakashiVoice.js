@@ -1,7 +1,7 @@
 /**
  * Anúncio das falas do Kakashi no arranque dos downloads.
  *
- * Mesmo padrão do contexto de créditos e do aviso da fila: o dispatcher (e o
+ * Mesmo padrão do aviso da fila: o dispatcher (e o
  * middleware, para as flows de menu) abre o contexto com o `sendAudioFromFile`
  * do chat, e `downloader.js` usa-o quando começa a baixar. Assim o envio da fala
  * não obriga a passar um helper por todas as camadas de download.

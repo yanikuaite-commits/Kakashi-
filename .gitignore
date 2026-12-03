@@ -25,8 +25,7 @@ database/activity.json
 database/blacklist.json
 database/system-samples.json
 database/backup-state.json
-database/credits.json
-database/subscriptions.json
-database/pending-recharges.json
+database/vip.json
+database/group-plans.json
 database/rate-limit.json
 .aider*

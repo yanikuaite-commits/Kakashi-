@@ -325,7 +325,34 @@ function findLoadedCommand(command, commandName) {
   };
 }
 
+let commandImportsPromise = null;
+
+/**
+ * Importa os comandos uma vez por processo.
+ *
+ * `dynamicCommand` chama `findCommandInMessage` (e este loader) em cada
+ * mensagem. Sem cache, eram ~175 `import()` e um `readdirSync` por mensagem —
+ * módulos já estavam em memória, mas as promessas, arrays e objetos criados de
+ * novo alimentavam o GC sem parar. Os comandos são estáticos em runtime, por
+ * isso o resultado pode ser reutilizado.
+ */
 export async function readCommandImports() {
+  if (!commandImportsPromise) {
+    commandImportsPromise = scanCommandImports().catch((error) => {
+      commandImportsPromise = null;
+      throw error;
+    });
+  }
+
+  return commandImportsPromise;
+}
+
+/** Limpa a cache do loader (usado pelos testes). */
+export function resetCommandImportsCache() {
+  commandImportsPromise = null;
+}
+
+async function scanCommandImports() {
   const subdirectories = fs
     .readdirSync(COMMANDS_DIR, { withFileTypes: true })
     .filter((directory) => directory.isDirectory())

@@ -55,11 +55,24 @@ async function fetchText(url) {
   }
 }
 
-async function lerAnimes() {
-  if (cache.has("animes")) return cache.get("animes");
+/**
+ * Blocos do catálogo de animes, já parseados.
+ *
+ * O `links-animes.txt` tem ~67 mil linhas. Parseá-lo a cada pesquisa/época
+ * enchia o heap e o RSS subia para centenas de MB (medido: ~324 MB depois de
+ * 10 pesquisas, com ~17 MB de heap vivo). Os blocos ficam guardados uma vez.
+ */
+async function lerBlocos() {
+  if (cache.has("blocos")) return cache.get("blocos");
+
   const texto = await fetchText(`${CATALOGO}/redeflix/links-animes.txt`);
-  cache.set("animes", texto);
-  return texto;
+
+  // Falha de rede não fica cacheada: o próximo pedido tenta de novo.
+  if (texto == null) return [];
+
+  const blocos = parseAnimes(texto);
+  cache.set("blocos", blocos);
+  return blocos;
 }
 
 /**
@@ -79,9 +92,10 @@ async function lerFichas() {
   const indice = { baseCapa: "", porTmdb: new Map(), porTitulo: new Map() };
 
   try {
-    const { baseCapa, fichas } = parseFichas(
-      await fetchText(`${CATALOGO}/fichas.txt`),
-    );
+    const texto = await fetchText(`${CATALOGO}/fichas.txt`);
+    if (texto == null) return indice;
+
+    const { baseCapa, fichas } = parseFichas(texto);
     indice.baseCapa = baseCapa || "";
 
     for (const ficha of fichas) {
@@ -184,7 +198,7 @@ export function parseAnimes(texto) {
 
 /** Encontra o bloco do título a partir do token de referência. */
 async function acharBloco(ref) {
-  const blocos = parseAnimes(await lerAnimes());
+  const blocos = await lerBlocos();
   const alvoTitulo = normalizar(ref?.t);
   const alvoAno = String(ref?.a || "").trim();
 
@@ -210,7 +224,7 @@ export async function search(termo) {
   const alvo = normalizar(termo);
   if (alvo.length < 2) return [];
 
-  const blocos = parseAnimes(await lerAnimes());
+  const blocos = await lerBlocos();
 
   const out = [];
   const vistos = new Set();

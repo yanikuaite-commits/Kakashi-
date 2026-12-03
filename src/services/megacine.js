@@ -388,7 +388,7 @@ export async function getEpisodeStream(slug, temporada = 1, episodio = 1) {
  * Confirma que o URL é uma playlist HLS antes de gastar um download.
  *
  * Sem esta verificação, um bloqueio do CDN só aparecia depois de cobrar
- * créditos e de arrancar o yt-dlp, com uma mensagem técnica.
+ * download e de arrancar o yt-dlp, com uma mensagem técnica.
  *
  * Usa um timeout PRÓPRIO (`MEGACINE_PLAYLIST_TIMEOUT_MS`): o CDN serve o
  * manifesto em 9–28 s, e o teto curto das páginas abortava um stream que estava

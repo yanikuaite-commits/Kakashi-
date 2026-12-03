@@ -3,7 +3,7 @@
  *
  * Isto é um acelerador de linguagem natural, NÃO um canal de privilégios: a
  * acção é re-despachada pelo `dynamicCommand`, por isso permissões, anti-flood,
- * créditos e erros continuam a valer como num comando escrito à mão. O catálogo
+ * VIP e erros continuam a valer como num comando escrito à mão. O catálogo
  * existe só para a IA (1) não inventar nomes e (2) não poder tocar em comandos
  * destrutivos (ban, apagar, chaves, backup).
  *
@@ -67,8 +67,6 @@ export const AI_FORBIDDEN_COMMANDS = [
   "restore",
   "apagar-dados",
   "private-whitelist",
-  "recarregar",
-  "remover-creditos",
 ];
 
 const PALAVRAS_LIGAR = ["ativar", "ativa", "ligar", "liga", "ligue", "on"];
@@ -221,8 +219,8 @@ async function comandosPermitidos() {
 }
 
 /**
- * A mesma lista, em cache. `readCommandImports` reimporta ~175 ficheiros, o que
- * não pode acontecer a cada mensagem: o catálogo não muda durante a execução.
+ * A mesma lista, em cache: o catálogo não muda durante a execução e a filtragem
+ * dos ~175 comandos não precisa de correr a cada pergunta.
  */
 let cachePermitidos = null;
 

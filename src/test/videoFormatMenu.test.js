@@ -52,9 +52,9 @@ test("menu de vídeo respeita o autor, abre a lista e baixa na qualidade escolhi
       true,
     );
 
-    assert.match(messages[0].content.text, /👤 \*Pedido de:\* @Pessoa A/);
+    assert.match(messages[0].content.text, /👤 \*Solicitante:\* @Pessoa A/);
     assert.match(messages[0].content.text, /📌 \*Título:\* Vídeo \/ teste/);
-    assert.match(messages[0].content.text, /💬 \*Canal:\* Canal/);
+    assert.match(messages[0].content.text, /💬 \*Canal\/Autor:\* Canal/);
     assert.match(messages[0].content.text, /⏳ \*Duração:\* 3:45/);
     assert.match(messages[0].content.text, /🌐 \*Fonte:\* YouTube/);
     // A LISTA de qualidade vai direto (quick_reply é proibido): a mensagem é

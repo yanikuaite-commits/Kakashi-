@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
-import { ANIME_EPISODE_CREDITS, DATABASE_DIR } from "../config.js";
-import { accountBalance, addCredits, chargeCredits, getAccount } from "../services/credits.js";
 import {
   getAnimeSession,
   handleAnimeReply,
@@ -13,7 +11,7 @@ import {
 
 process.env.SAIMO_CATALOG_BASE = "https://catalogo.saimo.test";
 
-import { __setMessageThemeForTests } from "../utils/formatMessage.js";
+import { RODAPE, __setMessageThemeForTests } from "../utils/formatMessage.js";
 
 // Este ficheiro assegura o tema "galaxy" (o padrão do bot é "plain").
 __setMessageThemeForTests(false);
@@ -314,13 +312,13 @@ test("cards de anime não repetem o rodapé (o card já leva footer)", async () 
 
   const cardFaixas = enviados[0];
   assert.equal(
-    cardFaixas.text.split("✦ Constelado por Yanik Uaite ✦").length - 1,
+    cardFaixas.text.split(RODAPE).length - 1,
     0,
     "o corpo do card não repete o rodapé que já vai em footer",
   );
   assert.equal(
     cardFaixas.footer,
-    "✦ Constelado por Yanik Uaite ✦",
+    RODAPE,
     "o rodapé continua a ir no footer do card",
   );
 });
@@ -712,147 +710,49 @@ test("card de animes leva o botão do dono e mantém Canal", async () => {
   assert.ok(botoes.length <= 3, "no máximo 3 botões por card");
 });
 
-/* ─────────── Cobrança de créditos por episódio ─────────── */
+/* ─────────── Acesso VIP por episódio ─────────── */
 
 /**
- * O download custa ANIME_EPISODE_CREDITS e é verificado ANTES de arrancar.
- * Sem yt-dlp instalado, o fluxo para antes de tocar na rede, o que permite
- * provar o portão de saldo e a mensagem de créditos.
+ * O download de um episódio exige VIP do grupo. Sem plano, o fluxo para antes
+ * de tocar na rede e explica como ativar — não há créditos a debitar.
  */
-test("episódio sem saldo é bloqueado antes do download", async () => {
+test("episódio sem VIP de grupo é bloqueado antes do download", async () => {
   resetAnimeSessions();
-  const dbDir = DATABASE_DIR;
-  const creditsFile = path.join(dbDir, "credits.json");
-  const subscriptionsFile = path.join(dbDir, "subscriptions.json");
-  const anterior = await readFile(creditsFile, "utf8").catch(() => null);
-  const assinaturasAnteriores = await readFile(subscriptionsFile, "utf8").catch(
-    () => null,
+
+  const chatId = "120363111111111111@g.us";
+  const ownerLid = "258840000111@lid";
+  const socket = makeSocket();
+
+  await startAnimeFlow({
+    socket,
+    chatId,
+    ownerLid,
+    ownerName: "Y",
+    sendReply: async () => {},
+  });
+
+  const session = getAnimeSession(chatId, ownerLid);
+  session.stage = "qualidades";
+  session.provider = "meusanimes";
+  session.anime = { title: "KAIJU GIRLS" };
+  session.episode = { index: 0, number: 1, title: "", id: "ep-1" };
+  session.sources = [{ url: "https://exemplo.invalido/a.m3u8", label: "480p" }];
+
+  const replies = [];
+  await handleAnimeReply({
+    socket,
+    chatId,
+    senderLid: ownerLid,
+    senderLids: [ownerLid],
+    senderName: "Y",
+    text: "anm:src:0",
+    sendReply: async (text) => replies.push(String(text)),
+  });
+
+  assert.ok(
+    replies.some((r) => /não tem VIP ativo/i.test(r)),
+    `esperava o aviso de VIP do grupo: ${replies.join(" | ")}`,
   );
-  await writeFile(creditsFile, "{}");
-  await writeFile(subscriptionsFile, "{}");
-
-  try {
-    const chatId = "120363111111111111@g.us";
-    const ownerLid = "258840000111@lid";
-    const socket = makeSocket();
-
-    await startAnimeFlow({
-      socket,
-      chatId,
-      ownerLid,
-      ownerName: "Y",
-      sendReply: async () => {},
-    });
-
-    const session = getAnimeSession(chatId, ownerLid);
-    session.stage = "qualidades";
-    session.provider = "meusanimes";
-    session.anime = { title: "KAIJU GIRLS" };
-    session.episode = { index: 0, number: 1, title: "", id: "ep-1" };
-    session.sources = [{ url: "https://exemplo.invalido/a.m3u8", label: "480p" }];
-
-    // Zera o saldo: o episódio não pode começar.
-    chargeCredits(ownerLid, accountBalance(getAccount(ownerLid)));
-
-    const replies = [];
-    await handleAnimeReply({
-      socket,
-      chatId,
-      senderLid: ownerLid,
-      senderLids: [ownerLid],
-      senderName: "Y",
-      text: "anm:src:0",
-      sendReply: async (text) => replies.push(String(text)),
-    });
-
-    assert.ok(
-      replies.some((r) => /créditos acabaram/i.test(r)),
-      `esperava o aviso de créditos: ${replies.join(" | ")}`,
-    );
-    assert.equal(accountBalance(getAccount(ownerLid)), 0, "nada foi cobrado");
-  } finally {
-    resetAnimeSessions();
-    for (const [ficheiro, guardado] of [
-      [creditsFile, anterior],
-      [subscriptionsFile, assinaturasAnteriores],
-    ]) {
-      if (guardado === null) {
-        await rm(ficheiro, { force: true });
-      } else {
-        await writeFile(ficheiro, guardado);
-      }
-    }
-  }
-});
-
-test("com saldo, o episódio passa do portão e cobra o preço do episódio", async () => {
-  resetAnimeSessions();
-  const creditsFile = path.join(DATABASE_DIR, "credits.json");
-  const subscriptionsFile = path.join(DATABASE_DIR, "subscriptions.json");
-  const anterior = await readFile(creditsFile, "utf8").catch(() => null);
-  const assinaturasAnteriores = await readFile(subscriptionsFile, "utf8").catch(
-    () => null,
-  );
-  await writeFile(creditsFile, "{}");
-  await writeFile(subscriptionsFile, "{}");
-
-  try {
-    const chatId = "120363222222222222@g.us";
-    const ownerLid = "258840000222@lid";
-    const socket = makeSocket();
-
-    await startAnimeFlow({
-      socket,
-      chatId,
-      ownerLid,
-      ownerName: "Y",
-      sendReply: async () => {},
-    });
-
-    const session = getAnimeSession(chatId, ownerLid);
-    session.stage = "qualidades";
-    session.provider = "meusanimes";
-    session.anime = { title: "KAIJU GIRLS" };
-    session.episode = { index: 0, number: 1, title: "", id: "ep-1" };
-    session.sources = [{ url: "https://exemplo.invalido/a.m3u8", label: "480p" }];
-
-    // Os 10 créditos diários não cobrem o preço de um episódio: recarrega o
-    // suficiente para o portão deixar passar.
-    addCredits(ownerLid, ANIME_EPISODE_CREDITS * 2, { note: "teste" });
-
-    const antes = accountBalance(getAccount(ownerLid));
-    assert.ok(antes >= ANIME_EPISODE_CREDITS);
-
-    const replies = [];
-    await handleAnimeReply({
-      socket,
-      chatId,
-      senderLid: ownerLid,
-      senderLids: [ownerLid],
-      senderName: "Y",
-      text: "anm:src:0",
-      sendReply: async (text) => replies.push(String(text)),
-    });
-
-    // Sem yt-dlp o download não acontece; o saldo volta ao que era (estorno).
-    assert.equal(
-      accountBalance(getAccount(ownerLid)),
-      antes,
-      "um episódio que falhou não fica cobrado",
-    );
-  } finally {
-    resetAnimeSessions();
-    for (const [ficheiro, guardado] of [
-      [creditsFile, anterior],
-      [subscriptionsFile, assinaturasAnteriores],
-    ]) {
-      if (guardado === null) {
-        await rm(ficheiro, { force: true });
-      } else {
-        await writeFile(ficheiro, guardado);
-      }
-    }
-  }
 });
 
 /* ─────────── Desambiguação (candidatos) ─────────── */

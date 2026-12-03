@@ -96,7 +96,7 @@ export async function downloadWithGenDownload(url, options = {}) {
     const title = data.title || "Mídia";
     const artist = data.author || "Artista desconhecido";
     const fileName = `${title} - ${artist}`.replace(/[\\/:*?"<>|]/g, "_").slice(0, 170) + `.${extension}`;
-    // fileSize/duration alimentam o custo extra de créditos de mídias longas.
+    // fileSize/duration alimentam os limites de mídia longa.
     return {
       filePath,
       mimetype,

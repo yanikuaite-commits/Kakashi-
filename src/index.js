@@ -80,7 +80,6 @@ import { startSessionSync, syncSession } from "./services/sessionStore.js";
 import { startPairingServer } from "./services/pairing-server.js";
 import { badMacHandler } from "./utils/badMacHandler.js";
 import { flushRemoteState, initDatabase } from "./utils/database.js";
-import { startRechargeSweeper } from "./utils/paymentFlow.js";
 import {
   bannerLog,
   errorLog,
@@ -153,7 +152,7 @@ async function startBot() {
     startPairingServer();
 
     // Antes de qualquer leitura de estado: com o Mongo configurado, é ele que
-    // repõe créditos, assinaturas e prefixos que um deploy tenha apagado. Sem
+    // repõe o VIP, os planos e prefixos que um deploy tenha apagado. Sem
     // Mongo (ou com a ligação em baixo) segue-se o disco, como antes.
     await initDatabase();
 
@@ -167,7 +166,6 @@ async function startBot() {
     const socket = await connect();
 
     load(socket);
-    startRechargeSweeper(socket);
     startBackupScheduler();
     startSystemSampler();
     // A sessão é espelhada depois de o socket existir: o Baileys já reescreveu

@@ -5,7 +5,7 @@
  *
  * - cooldown: intervalo mínimo entre comandos (`COMMAND_COOLDOWN_SECONDS`);
  * - teto diário: máximo de comandos por dia (`MAX_COMMANDS_PER_DAY`), com o
- *   contador a renovar às 00h00 de Moçambique, igual aos créditos.
+ *   contador a renovar às 00h00 de Moçambique.
  *
  * Só valem para `RATE_LIMITED_COMMANDS`: comandos de navegação (`conta`) e de
  * moderação (`warn`, `mute`) ficam de fora, para o travão não atrapalhar quem
@@ -23,7 +23,7 @@ import {
   MAX_COMMANDS_PER_DAY,
   RATE_LIMITED_COMMANDS,
 } from "../config.js";
-import { mozambiqueClock } from "./credits.js";
+import { mozambiqueClock } from "../utils/clock.js";
 import { readRateLimits, saveRateLimits } from "../utils/database.js";
 import { infoLog } from "../utils/logger.js";
 
@@ -82,7 +82,7 @@ export function dailyCommandCount(accountId, now = Date.now()) {
  * Verifica os dois travões SEM registar nada.
  *
  * Separado de `registerCommandUse` para o dispatcher poder recusar antes de
- * cobrar créditos: quem é travado não deve gastar saldo.
+ * executar o comando: quem é travado não deve gastar recursos.
  *
  * @param {string} accountId
  * @param {{ now?: number, isOwner?: boolean }} [options]

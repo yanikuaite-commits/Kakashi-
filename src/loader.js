@@ -11,7 +11,36 @@ import { onMessagesUpsert } from "./middlewares/onMesssagesUpsert.js";
 import { badMacHandler } from "./utils/badMacHandler.js";
 import { errorLog } from "./utils/logger.js";
 
+let processHandlersInstalled = false;
+
+/**
+ * `load` corre outra vez a cada reconexão. Registar os handlers de processo
+ * dentro dele acumulava um par de listeners por reconexão (e o
+ * `process.setMaxListeners(1500)` de `index.js` escondia o aviso). Basta um par
+ * por processo: os handlers só registam, não dependem do socket.
+ */
+function installProcessHandlers() {
+  if (processHandlersInstalled) return;
+  processHandlersInstalled = true;
+
+  process.on("uncaughtException", (error) => {
+    if (badMacHandler.handleError(error, "uncaughtException")) {
+      return;
+    }
+    errorLog(`Erro não capturado: ${error.message}`);
+  });
+
+  process.on("unhandledRejection", (reason) => {
+    if (badMacHandler.handleError(reason, "unhandledRejection")) {
+      return;
+    }
+    errorLog(`Promessa rejeitada não tratada: ${reason}`);
+  });
+}
+
 export function load(socket) {
+  installProcessHandlers();
+
   const safeEventHandler = async (callback, data, eventName) => {
     try {
       await callback(data);
@@ -48,19 +77,5 @@ export function load(socket) {
         "call",
       );
     }
-  });
-
-  process.on("uncaughtException", (error) => {
-    if (badMacHandler.handleError(error, "uncaughtException")) {
-      return;
-    }
-    errorLog(`Erro não capturado: ${error.message}`);
-  });
-
-  process.on("unhandledRejection", (reason) => {
-    if (badMacHandler.handleError(reason, "unhandledRejection")) {
-      return;
-    }
-    errorLog(`Promessa rejeitada não tratada: ${reason}`);
   });
 }

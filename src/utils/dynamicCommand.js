@@ -26,13 +26,10 @@ import {
 } from "../middlewares/index.js";
 import { processAutoSticker } from "../services/sticker.js";
 import {
-  chargeCredits,
-  commandCost,
-  creditsExhaustedMessage,
-  hasSufficientCredits,
-  refundCredits,
-  withCreditsContext,
-} from "../services/credits.js";
+  accessDeniedMessage,
+  commandRequiresAccess,
+  resolveAccess,
+} from "../services/access.js";
 import { badMacHandler } from "./badMacHandler.js";
 import { withDownloadNotifier } from "../services/downloadQueue.js";
 import { withKakashiVoice } from "../services/kakashiVoice.js";
@@ -63,6 +60,33 @@ import {
 } from "./database.js";
 import { findCommandInMessage, onlyNumbers } from "./index.js";
 import { errorLog } from "./logger.js";
+
+/** Comandos que qualquer pessoa pode usar no privado, mesmo sem VIP. */
+const PUBLIC_PRIVATE_COMMANDS = new Set([
+  "menu",
+  "help",
+  "info",
+  "ping",
+  "meu-lid",
+  "perfil",
+  "suporte",
+  "conta",
+  "tabela",
+  "vip",
+  "plano",
+  "assinatura",
+]);
+
+/** Comandos permitidos num grupo desativado (pedido/estado de ativação). */
+const INACTIVE_GROUP_COMMANDS = new Set([
+  "on",
+  "pedir-ativacao",
+  "grupo-status",
+  "conta",
+  "tabela",
+  "menu",
+  "help",
+]);
 
 /**
  * @param {CommandHandleProps} paramsHandler
@@ -109,9 +133,14 @@ export async function dynamicCommand(paramsHandler, startProcess) {
     return;
   }
 
-  if (!isOwner && isPrivate && !isPrivateWhitelisted(remoteJid)) {
-    return;
-  }
+  // O acesso é resolvido pelo chat: grupo usa o plano do grupo, privado usa o
+  // VIP pessoal. O dono tem acesso total.
+  const access = resolveAccess({
+    chatId: remoteJid,
+    userId: userLid || remoteJid,
+    isGroup: !isPrivate,
+    isOwner,
+  });
 
   if (activeGroup && isActiveAntiLinkGroup(remoteJid) && isLink(fullMessage)) {
     if (!userLid) {
@@ -151,7 +180,7 @@ export async function dynamicCommand(paramsHandler, startProcess) {
   }
 
   const groupPrefix = getPrefix(remoteJid);
-  const prefixless = isPrefixlessEnabled(remoteJid);
+  const prefixless = isPrivate || isPrefixlessEnabled(remoteJid);
   // O prefixo `!` é o "cantinho" dos clientes que não renderizam botões (iOS):
   // além de invocar o comando, pede a resposta em TEXTO. Sem ele, estes
   // utilizadores recebiam cards que não conseguem abrir.
@@ -178,6 +207,21 @@ export async function dynamicCommand(paramsHandler, startProcess) {
     : { type: "", command: null, commandName: effectiveCommandName, fullArgs: effectiveFullArgs, args: effectiveArgs };
   const { type, command } = resolved;
   const invocation = { ...paramsHandler, ...resolved, prefix: prefix || groupPrefix, textOnly };
+
+  if (process.env.DEBUG_ACCESS) console.log("DBG", JSON.stringify({ isOwner, isPrivate, cmd: command?.name, type, remoteJid, access, wl: isPrivateWhitelisted(remoteJid) }));
+
+  // No privado, quem não está no whitelist nem tem VIP só pode usar as portas
+  // de entrada (menu, ajuda, conta e tabela). Sem isto, um cliente novo não
+  // conseguia nem ver o estado do acesso.
+  if (
+    !isOwner &&
+    isPrivate &&
+    !isPrivateWhitelisted(remoteJid) &&
+    !access.allowed &&
+    !PUBLIC_PRIVATE_COMMANDS.has(command?.name)
+  ) {
+    return;
+  }
 
   if (!isOwner && (isCommandBlocked(commandName) || command?.commands.some(isCommandBlocked))) {
     return;
@@ -232,9 +276,9 @@ export async function dynamicCommand(paramsHandler, startProcess) {
       validPrefix &&
       hasTypeAndCommand({ type, command })
     ) {
-      if (command.name !== "on") {
+      if (!INACTIVE_GROUP_COMMANDS.has(command.name)) {
         await sendWarningReply(
-          "Este grupo está desativado! Peça para o dono do grupo ativar o bot!"
+          "Este grupo está desativado! Peça ao dono do bot ativar o VIP do grupo."
         );
         return;
       }
@@ -280,14 +324,17 @@ export async function dynamicCommand(paramsHandler, startProcess) {
     return;
   }
 
-  // Créditos: funções de membro gastam créditos. O dono do bot não gasta.
-  // Sem conta (dono), o contexto de mídia não cobra nada.
   const accountId = isOwner ? null : userLid || remoteJid;
-  const cost = !isOwner && type === "member" ? commandCost(command, resolved.commandName) : 0;
-  let chargedCredits = 0;
 
-  // Anti-flood: antes de cobrar, para quem é travado não gastar saldo.
-  // Vale só para os comandos que gastam recursos caros (ver RATE_LIMITED_COMMANDS).
+  // Funções de membro exigem VIP privado (no privado) ou plano do grupo. O
+  // dono nunca é bloqueado. Navegação, ajuda e moderação continuam livres.
+  if (type === "member" && !isOwner && commandRequiresAccess(command) && !access.allowed) {
+    await sendReply(accessDeniedMessage({ access, prefix: groupPrefix }));
+    return;
+  }
+
+  // Anti-flood: só para os comandos que gastam recursos caros. Continua a ser
+  // a proteção contra spam; o VIP não remove o anti-flood.
   if (accountId && isRateLimited(command)) {
     const travado = checkRateLimit(accountId, { isOwner });
 
@@ -306,46 +353,7 @@ export async function dynamicCommand(paramsHandler, startProcess) {
     }
   }
 
-  // Verificação explícita ANTES de executar: sem saldo, o comando nem começa.
-  if (cost > 0) {
-    const saldo = hasSufficientCredits(accountId, cost);
-
-    if (!saldo.ok) {
-      await sendReply(
-        creditsExhaustedMessage({
-          commandName: command.name,
-          cost,
-          account: saldo.account,
-          prefix: groupPrefix,
-        }),
-      );
-
-      return;
-    }
-
-    const charge = chargeCredits(accountId, cost, {
-      reason: `comando:${command.name}`,
-      countUsage: true,
-    });
-
-    if (!charge.ok) {
-      await sendReply(
-        creditsExhaustedMessage({
-          commandName: command.name,
-          cost,
-          account: charge.account,
-          prefix: groupPrefix,
-        }),
-      );
-
-      return;
-    }
-
-    chargedCredits = charge.charged;
-  }
-
-  // Só conta para o anti-flood o que foi efetivamente autorizado: um comando
-  // recusado por falta de saldo (acima) não gasta o teto diário.
+  // Só conta para o anti-flood o que foi efetivamente autorizado.
   if (accountId && isRateLimited(command)) {
     registerCommandUse(accountId);
   }
@@ -360,24 +368,22 @@ export async function dynamicCommand(paramsHandler, startProcess) {
   });
 
   try {
-    await withCreditsContext(accountId, () =>
-      withDownloadNotifier(
-        sendReply,
-        () =>
-          withKakashiVoice(
-            paramsHandler.sendAudioFromFile,
-            () =>
-              command.handle({
-                ...invocation,
-                type,
-                startProcess,
-                isOwner,
-              }),
-          ),
-        // O dono tem prioridade na fila: um ajuste urgente não fica atrás de
-        // downloads de membros.
-        { priority: isOwner },
-      ),
+    await withDownloadNotifier(
+      sendReply,
+      () =>
+        withKakashiVoice(
+          paramsHandler.sendAudioFromFile,
+          () =>
+            command.handle({
+              ...invocation,
+              type,
+              startProcess,
+              isOwner,
+            }),
+        ),
+      // O dono tem prioridade na fila: um ajuste urgente não fica atrás de
+      // downloads de membros.
+      { priority: isOwner },
     );
   } catch (error) {
     recordEvent({
@@ -386,10 +392,6 @@ export async function dynamicCommand(paramsHandler, startProcess) {
       acao: `comando ${command.name}: ${error.message}`,
       resultado: "erro",
     });
-
-    if (chargedCredits > 0 && accountId) {
-      refundCredits(accountId, chargedCredits);
-    }
 
     if (badMacHandler.handleError(error, `command:${command?.name}`)) {
       await sendWarningReply(

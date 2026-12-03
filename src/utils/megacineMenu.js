@@ -40,7 +40,6 @@ import {
   FILME_COMPRESS_HEIGHTS,
   FILME_MAX_DOWNLOAD_BYTES,
   FILME_MAX_SEND_BYTES,
-  MEGACINE_DOWNLOAD_CREDITS,
   MEGACINE_MAX_DOWNLOAD_BYTES,
   OWNER_LID,
 } from "../config.js";
@@ -55,13 +54,7 @@ import {
 } from "../services/saimo.js";
 import { downloadWithYtDlp, isYtDlpAvailable } from "../services/ytdlp.js";
 import { withDownloadSlot } from "../services/downloadQueue.js";
-import {
-  chargeCredits,
-  creditsExhaustedMessage,
-  hasSufficientCredits,
-  refundCredits,
-  withCreditsContext,
-} from "../services/credits.js";
+import { accessDeniedMessage, resolveAccess } from "../services/access.js";
 import { mediaUploadFromFile, safeMediaFileName } from "./mediaSend.js";
 import { prepareImageForWhatsApp, comprimirVideo, withPreparedVideo } from "../services/mediaPrepare.js";
 import { footerAtual, mediaCaption } from "./formatMessage.js";
@@ -748,7 +741,7 @@ async function chooseFilmeAudio({ socket, session, version }) {
  * A compressão acontece DEPOIS do download e ANTES do envio, porque o original
  * nunca cabe. Se a compressão falhar (sem ffmpeg, timeout), o original é
  * enviado quando couber no teto de envio; se não couber, o utilizador é avisado
- * e os créditos devolvidos.
+ * e o estado do download.
  *
  * @returns {Promise<boolean>}
  */
@@ -795,24 +788,17 @@ async function baixarFilme({ socket, session, altura, sendVideoFromFile }) {
     stream.url = alcancavel;
   }
 
-  const contaId = session.ownerId;
-  const cobrar = contaId && contaId !== OWNER_LID;
+  const access = resolveAccess({
+    chatId: session.chatId,
+    userId: session.ownerId,
+    isGroup: String(session.chatId).endsWith("@g.us"),
+    isOwner: session.ownerId === OWNER_LID,
+  });
 
-  if (cobrar) {
-    const saldo = hasSufficientCredits(contaId, MEGACINE_DOWNLOAD_CREDITS);
-    if (!saldo.ok) {
-      dropSession(session);
-      await session
-        .sendReply(
-          creditsExhaustedMessage({
-            commandName: "megacine",
-            cost: MEGACINE_DOWNLOAD_CREDITS,
-            account: saldo.account,
-          }),
-        )
-        .catch(() => {});
-      return true;
-    }
+  if (!access.allowed) {
+    dropSession(session);
+    await session.sendReply(accessDeniedMessage({ access })).catch(() => {});
+    return true;
   }
 
   dropSession(session);
@@ -829,41 +815,16 @@ async function baixarFilme({ socket, session, altura, sendVideoFromFile }) {
 
   let result;
   let comprimido = null;
-  let pago = 0;
 
   try {
-    if (cobrar) {
-      const charge = chargeCredits(contaId, MEGACINE_DOWNLOAD_CREDITS, {
-        reason: "megacine:filme",
-        countUsage: true,
-      });
-
-      if (!charge.ok) {
-        await session
-          .sendReply(
-            creditsExhaustedMessage({
-              commandName: "megacine",
-              cost: MEGACINE_DOWNLOAD_CREDITS,
-              account: charge.account,
-            }),
-          )
-          .catch(() => {});
-        return true;
-      }
-
-      pago = charge.charged;
-    }
-
-    result = await withCreditsContext(session.ownerId, () =>
-      withDownloadSlot(
-        () =>
-          downloadWithYtDlp(stream.url, {
-            height: "best",
-            maxBytes: FILME_MAX_DOWNLOAD_BYTES,
-            extraArgs: megacineDownloadArgs(stream.referer),
-          }),
-        { priority: session.ownerId === OWNER_LID },
-      ),
+    result = await withDownloadSlot(
+      () =>
+        downloadWithYtDlp(stream.url, {
+          height: "best",
+          maxBytes: FILME_MAX_DOWNLOAD_BYTES,
+          extraArgs: megacineDownloadArgs(stream.referer),
+        }),
+      { priority: session.ownerId === OWNER_LID },
     );
 
     const tamanhoMB = result.fileSize / (1024 * 1024);
@@ -926,11 +887,6 @@ async function baixarFilme({ socket, session, altura, sendVideoFromFile }) {
     }
   } catch (error) {
     errorLog(`[megacine] falha no filme: ${error.message}`);
-
-    if (pago > 0) {
-      refundCredits(contaId, pago);
-      pago = 0;
-    }
 
     await session.sendReply(`❌ Não consegui baixar: ${error.message}`).catch(() => {});
   } finally {
@@ -1087,7 +1043,7 @@ async function downloadAndSend({ socket, session, episodeIndex, sendVideoFromFil
   session.audioVersion = faixaServida || faixaPedida;
 
   // Confirmar que o CDN responde ANTES de cobrar: um bloqueio só aparecia
-  // depois de gastar créditos e de arrancar o yt-dlp.
+  // depois de arrancar o yt-dlp.
   const candidatos = stream.candidatos?.length ? stream.candidatos : [stream.url];
   const alcancavel = await primeiroAlcancavel(candidatos, stream.referer);
   if (!alcancavel) {
@@ -1104,25 +1060,17 @@ async function downloadAndSend({ socket, session, episodeIndex, sendVideoFromFil
     stream.url = alcancavel;
   }
 
-  const contaId = session.ownerId;
-  const cobrar = contaId && contaId !== OWNER_LID;
+  const access = resolveAccess({
+    chatId: session.chatId,
+    userId: session.ownerId,
+    isGroup: String(session.chatId).endsWith("@g.us"),
+    isOwner: session.ownerId === OWNER_LID,
+  });
 
-  if (cobrar) {
-    const saldo = hasSufficientCredits(contaId, MEGACINE_DOWNLOAD_CREDITS);
-
-    if (!saldo.ok) {
-      dropSession(session);
-      await session
-        .sendReply(
-          creditsExhaustedMessage({
-            commandName: "megacine",
-            cost: MEGACINE_DOWNLOAD_CREDITS,
-            account: saldo.account,
-          }),
-        )
-        .catch(() => {});
-      return true;
-    }
+  if (!access.allowed) {
+    dropSession(session);
+    await session.sendReply(accessDeniedMessage({ access })).catch(() => {});
+    return true;
   }
 
   dropSession(session);
@@ -1138,44 +1086,19 @@ async function downloadAndSend({ socket, session, episodeIndex, sendVideoFromFil
   }
 
   let result;
-  let pago = 0;
 
   try {
-    if (cobrar) {
-      const charge = chargeCredits(contaId, MEGACINE_DOWNLOAD_CREDITS, {
-        reason: "megacine:download",
-        countUsage: true,
-      });
-
-      if (!charge.ok) {
-        await session
-          .sendReply(
-            creditsExhaustedMessage({
-              commandName: "megacine",
-              cost: MEGACINE_DOWNLOAD_CREDITS,
-              account: charge.account,
-            }),
-          )
-          .catch(() => {});
-        return true;
-      }
-
-      pago = charge.charged;
-    }
-
-    result = await withCreditsContext(session.ownerId, () =>
-      withDownloadSlot(
-        () =>
-          downloadWithYtDlp(stream.url, {
-            // O Megacine publica UMA só qualidade (playlist de segmentos, sem
-            // degraus), por isso não há altura a escolher: "best" é o único
-            // formato que existe. O teto de MB é que decide o envio.
-            height: "best",
-            maxBytes: MEGACINE_MAX_DOWNLOAD_BYTES,
-            extraArgs: megacineDownloadArgs(stream.referer),
-          }),
-        { priority: session.ownerId === OWNER_LID },
-      ),
+    result = await withDownloadSlot(
+      () =>
+        downloadWithYtDlp(stream.url, {
+          // O Megacine publica UMA só qualidade (playlist de segmentos, sem
+          // degraus), por isso não há altura a escolher: "best" é o único
+          // formato que existe. O teto de MB é que decide o envio.
+          height: "best",
+          maxBytes: MEGACINE_MAX_DOWNLOAD_BYTES,
+          extraArgs: megacineDownloadArgs(stream.referer),
+        }),
+      { priority: session.ownerId === OWNER_LID },
     );
 
     const tamanhoMB = result.fileSize / (1024 * 1024);
@@ -1219,12 +1142,6 @@ async function downloadAndSend({ socket, session, episodeIndex, sendVideoFromFil
     }
   } catch (error) {
     errorLog(`[megacine] falha no download: ${error.message}`);
-
-    // Não se cobra um vídeo que não foi entregue.
-    if (pago > 0) {
-      refundCredits(contaId, pago);
-      pago = 0;
-    }
 
     await session
       .sendReply(`❌ Não consegui baixar: ${error.message}`)

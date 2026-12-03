@@ -8,8 +8,6 @@ import { after, before, test } from "node:test";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..", "..");
 const TMP_DIR = path.join(ROOT_DIR, "tmp");
-const creditsFile = path.join(ROOT_DIR, "database", "credits.json");
-const subscriptionsFile = path.join(ROOT_DIR, "database", "subscriptions.json");
 
 // O binário é falso: nenhum teste aqui acessa a internet.
 const fakeDir = path.join(TMP_DIR, `fake-ytdlp-${randomUUID()}`);
@@ -93,37 +91,8 @@ const {
   resolveYtDlpBinary,
 } = await import("../services/ytdlp.js");
 const { downloadVideo } = await import("../services/downloader.js");
-const { accountBalance, getAccount, withCreditsContext } = await import(
-  "../services/credits.js"
-);
-
-let previousCreditsFile;
-let previousSubscriptionsFile;
-
-before(async () => {
-  previousCreditsFile = await readFile(creditsFile).catch((error) => {
-    if (error.code === "ENOENT") return null;
-    throw error;
-  });
-  previousSubscriptionsFile = await readFile(subscriptionsFile).catch(
-    (error) => {
-      if (error.code === "ENOENT") return null;
-      throw error;
-    },
-  );
-});
 
 after(async () => {
-  for (const [ficheiro, guardado] of [
-    [creditsFile, previousCreditsFile],
-    [subscriptionsFile, previousSubscriptionsFile],
-  ]) {
-    if (guardado === null) {
-      await rm(ficheiro, { force: true });
-    } else {
-      await writeFile(ficheiro, guardado);
-    }
-  }
 
   // Nenhum arquivo de mídia ou binário falso deve sobrar em tmp/.
   const leftovers = (await readdir(TMP_DIR).catch(() => [])).filter(
@@ -276,16 +245,10 @@ test("o download que passa do tempo é explicado e não deixa ficheiro para trá
   assert.deepEqual(leftovers, [], "o parcial é apagado");
 });
 
-test("o downloader usa o yt-dlp e cobra o extra de mídia longa", async () => {
-  const jid = `ytdlp-credits-${randomUUID().slice(0, 8)}@lid`;
-  const before = accountBalance(getAccount(jid));
-
-  const result = await withCreditsContext(jid, () =>
-    downloadVideo("https://exemplo.test/video-longo", 480));
+test("o downloader usa o yt-dlp sem cobrar créditos", async () => {
+  const result = await downloadVideo("https://exemplo.test/video-longo", 480);
 
   assert.equal(result.duration, 700);
-  // 700s (10 a 30 min) => +4 créditos extras.
-  assert.equal(accountBalance(getAccount(jid)), before - 4);
 
   await rm(result.filePath, { force: true });
 });

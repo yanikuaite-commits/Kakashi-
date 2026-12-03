@@ -32,7 +32,7 @@ export default {
     // por engano (o prefixo `!` do modo texto torna-o num acidente à espera).
     if (args[0]?.toLowerCase() !== "confirmar") {
       throw new InvalidParameterError(
-        "Este comando APAGA todos os dados (créditos, assinaturas, grupos, whitelist).\n\n" +
+        "Este comando APAGA todos os dados (VIP, planos de grupo, whitelist).\n\n" +
           `Se é mesmo isso que quer, envie: ${PREFIX}apagar-dados confirmar\n` +
           `Para apagar também a sessão do WhatsApp (obriga a re-parear): ${PREFIX}apagar-dados confirmar sessao`,
       );

@@ -18,6 +18,7 @@ import {
   registerCommandUse,
 } from "../services/rateLimit.js";
 import { activateGroup, setBotEnabled } from "../utils/database.js";
+import { activateGroupPlan, deactivateGroupPlan } from "../services/groupPlans.js";
 import { dynamicCommand } from "../utils/dynamicCommand.js";
 import { extractDataFromMessage } from "../utils/index.js";
 
@@ -34,10 +35,9 @@ const previous = new Map();
 before(async () => {
   for (const file of [
     RATE_LIMIT_FILE,
-    path.join(DATABASE_DIR, "credits.json"),
-    path.join(DATABASE_DIR, "subscriptions.json"),
     path.join(DATABASE_DIR, "bot-state.json"),
     path.join(DATABASE_DIR, "inactive-groups.json"),
+    path.join(DATABASE_DIR, "group-plans.json"),
   ]) {
     previous.set(
       file,
@@ -152,6 +152,7 @@ test("anti-flood: o dispatcher real trava o flood e não cobra o travado", async
   const membro = testJid("gate");
 
   activateGroup(remoteJid);
+  activateGroupPlan(remoteJid, 30, { by: "teste" });
   setBotEnabled(true);
 
   const respostas = [];
@@ -184,12 +185,12 @@ test("anti-flood: o dispatcher real trava o flood e não cobra o travado", async
   };
 
   try {
-    // `.brat` é limitado e existe na base: a primeira passa, a segunda é travada.
-    await correr(".brat ola");
+    // `.play-video` é limitado: a primeira passa, a segunda é travada.
+    await correr(".play-video");
     const depoisDaPrimeira = dailyCommandCount(membro);
 
     respostas.length = 0;
-    await correr(".brat de novo");
+    await correr(".play-video");
 
     const texto = respostas.join("\n");
     assert.match(texto, /Devagar/, "a repetição imediata deve ser travada");
@@ -205,6 +206,7 @@ test("anti-flood: o dispatcher real trava o flood e não cobra o travado", async
     assert.ok(!/Devagar/.test(respostas.join("\n")), "comando isento não passa pelo travão");
   } finally {
     activateGroup(remoteJid);
+    deactivateGroupPlan(remoteJid);
   }
 });
 

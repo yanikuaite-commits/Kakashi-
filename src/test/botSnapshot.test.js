@@ -49,7 +49,8 @@ describe("botCounts", () => {
     assert.strictEqual(c.whitelist, 3);
     assert.strictEqual(c.silenciados, 2);
     assert.strictEqual(typeof c.banidos, "number");
-    assert.strictEqual(typeof c.saldoTotal, "number");
+    assert.strictEqual(typeof c.vips, "number");
+    assert.strictEqual(typeof c.gruposVip, "number");
   });
 });
 

@@ -55,9 +55,9 @@ test("tema galaxy: cabeçalho por tipo, caixa e rodapé", () => {
   const cases = [
     ["Feito com sucesso!", "✅", "CONCLUÍDO"],
     ["Erro: não consegui baixar o arquivo", "❌", "ERRO"],
-    ["A IA respondeu à pergunta", "🤖", "INTELIGÊNCIA ARTIFICIAL"],
-    ["O jogador ganhou pontos de XP", "🎮", "JOGO E XP"],
-    ["O membro foi removido do grupo", "🛡️", "MODERAÇÃO"],
+    ["A IA respondeu à pergunta", "🔮", "NÚCLEO DE IA"],
+    ["O jogador ganhou pontos de XP", "🎮", "SISTEMA DE JOGO"],
+    ["O membro foi removido do grupo", "⚔️", "MODERAÇÃO"],
   ];
 
   for (const [text, icon, title] of cases) {

@@ -1,33 +1,26 @@
-import { DAILY_FREE_CREDITS, PREFIX } from "../../config.js";
+import { PREFIX } from "../../config.js";
 import { InvalidParameterError } from "../../errors/index.js";
-import { ownerContactLine } from "../../services/credits.js";
 import { getPrefix } from "../../utils/database.js";
 import { formatMessage } from "../../utils/formatMessage.js";
 
-const CREDITS_FLOW = `
-Cada função do bot gasta créditos.
+const VIP_FLOW = `
+O bot funciona por VIP.
 
-🎁 Você recebe ${DAILY_FREE_CREDITS} créditos grátis por dia.
-🕛 Os créditos gratuitos são renovados todos os dias às 00h00 (horário de Moçambique).
-💎 Créditos recarregados com pagamento não expiram.
+⭐ *VIP privado* — vale só na tua conversa privada com o bot.
+👥 *VIP de grupo* — o dono ativa o grupo por dias e todos os membros usam.
 
-📌 Passo a passo:
-1️⃣ Envie o comando normalmente, ex: ${PREFIX}tiktok <link>
-2️⃣ O custo é descontado da sua conta
-3️⃣ Mídias longas gastam créditos extras (duração/tamanho do arquivo)
-4️⃣ Acompanhe tudo com ${PREFIX}conta
+📌 Como ativar o VIP privado:
+1️⃣ Fala com o dono do bot para combinar os dias
+2️⃣ O dono ativa o teu VIP manualmente
+3️⃣ O acesso fica ativo pelos dias definidos
 
-📌 Comandos:
-${PREFIX}conta — seu saldo, estatísticas e próxima renovação
-${PREFIX}conta custos — tabela de custos por função
-
-⚠️ Sem créditos o comando não roda: o bot avisa e você recarrega com o dono.
-${ownerContactLine()}
+📊 ${PREFIX}conta — vê o teu VIP e os dias restantes
+ℹ️ O VIP privado NÃO vale em grupos. Para grupos, o dono usa ${PREFIX}ativar-grupo 30.
 `;
 
 export default {
   name: "help",
-  description: "Ajuda sobre comandos e sobre os créditos",
+  description: "Ajuda sobre comandos, VIP privado e VIP de grupo",
   commands: ["help"],
   usage: `${PREFIX}help [categoria]`,
   /** @param {import("../../utils/loadCommonFunctions.js").CommonFunctions} props */
@@ -35,12 +28,12 @@ export default {
     const prefix = getPrefix(remoteJid);
     const section = fullArgs.trim().toLowerCase();
 
-    if (["creditos", "credito", "credits", "conta", "carteira"].includes(section)) {
+    if (["vip", "plano", "planos", "conta", "assinatura"].includes(section)) {
       return sendReply(
         formatMessage({
-          icone: "💳",
-          titulo: "Créditos",
-          campos: [CREDITS_FLOW.trim()],
+          icone: "⭐",
+          titulo: "VIP",
+          campos: [VIP_FLOW.trim()],
         }),
       );
     }
@@ -57,7 +50,8 @@ ${prefix}tiktok-audio <link>
 ${prefix}xtwitter <link>
 ${prefix}pinterest <link>
 
-⚠ Cada download gasta créditos (veja ${prefix}conta - ${prefix}conta custos).`.trim(),
+⭐ Downloads exigem VIP privado ativo (ou VIP do grupo, se estiveres num grupo).
+📊 Vê o teu estado com ${prefix}conta.`.trim(),
       };
 
       const categoryIcons = { download: "📥" };
@@ -66,7 +60,7 @@ ${prefix}pinterest <link>
       const content = helpByCategory[section];
       if (!content) {
         throw new InvalidParameterError(
-          `Categoria desconhecida. Use ${prefix}help para ver o tema de crédritos.`,
+          `Categoria desconhecida. Usa ${prefix}help para ver o tema do VIP.`,
         );
       }
 
@@ -85,11 +79,11 @@ ${prefix}pinterest <link>
         titulo: "Ajuda",
         campos: [
           `${prefix}menu — ver categorias
-${prefix}conta — seus créditos e estatísticas
-${prefix}conta custos — tabela de custos das funções
-${prefix}help creditos — como funcionam os créditos
+${prefix}conta — estado do VIP privado ou do grupo
+${prefix}tabela — tabela principal de planos
+${prefix}help vip — como funciona o VIP
 
-💡 Dica: para ver todos os comandos, use ${prefix}menu.`,
+💡 Dica: para ver todos os comandos, usa ${prefix}menu.`,
         ],
       }),
     );

@@ -135,8 +135,8 @@ describe("Turso: espelho do estado", () => {
 
   it("envia para o Turso o estado que só existe no disco", async () => {
     fs.writeFileSync(
-      path.resolve(tmpDir, "credits.json"),
-      JSON.stringify({ "utilizador@lid": { credits: 7 } }),
+      path.resolve(tmpDir, "vip.json"),
+      JSON.stringify({ users: { "utilizador@lid": { days: 7 } } }),
       "utf8",
     );
 
@@ -146,7 +146,7 @@ describe("Turso: espelho do estado", () => {
     const client = await openInspector();
     const result = await client.execute({
       sql: "SELECT data FROM kakashi_state WHERE name = ?",
-      args: ["credits"],
+      args: ["vip"],
     });
     client.close();
 
@@ -154,7 +154,7 @@ describe("Turso: espelho do estado", () => {
 
     const data = JSON.parse(result.rows[0].data);
 
-    assert.equal(data["utilizador@lid"].credits, 7);
+    assert.equal(data.users["utilizador@lid"].days, 7);
   });
 
   it("o upsert não duplica a linha ao gravar duas vezes", async () => {

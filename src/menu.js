@@ -1,4 +1,3 @@
-import { DAILY_FREE_CREDITS } from "./config.js";
 import { getPrefix } from "./utils/database.js";
 import { footerAtual, formatMessage } from "./utils/formatMessage.js";
 import { formatCommand } from "./utils/index.js";
@@ -57,7 +56,7 @@ export const MENU_CATEGORIES = [
   },
   {
     key: "download", label: "Downloads", icon: "📥", aliases: ["cdownload", "downloads"],
-    intro: "Cada download gasta créditos. Veja seu saldo em .conta.",
+    intro: "Downloads exigem VIP privado ou VIP do grupo. Veja seu estado em .conta.",
     commands: [
       ["yt <termo>", "5 resultados com fotos"],
       ["play-audio <nome ou link>", "pesquisa ou link"],
@@ -100,6 +99,8 @@ export const MENU_CATEGORIES = [
       ["delete", "responda à mensagem"], ["limpar-chat"], ["link-grupo"],
       ["hide-tag <texto>"], ["saldo"], ["set-name <nome>"],
       ["afk <motivo>"], ["agendar-mensagem"],
+      ["pedir-ativacao", "pedir ao dono o VIP do grupo"],
+      ["grupo-status", "estado do VIP do grupo"],
       ["block-wpp <número>", "bloqueia no WhatsApp do bot"],
       ["auto-responder <1/0>"], ["add-auto-responder"],
       ["delete-auto-responder"], ["list-auto-responder"],
@@ -123,16 +124,12 @@ export const MENU_CATEGORIES = [
     ],
   },
   {
-    key: "creditos", label: "Créditos", icon: "💳", aliases: ["ccred", "carteira"],
-    intro: `Cada função gasta créditos. Você ganha ${DAILY_FREE_CREDITS} créditos grátis por dia, renovados às 00h (Moçambique).`,
+    key: "creditos", label: "VIP", icon: "⭐", aliases: ["ccred", "carteira", "vip"],
+    intro: "VIP privado por dias, só no privado. Grupos têm VIP próprio, ativado pelo dono.",
     commands: [
-      ["conta", "saldo de créditos e estatísticas"],
-      ["conta custos", "tabela de custos por função"],
-      ["pagamento", "números de e-mola e m-pesa"],
-      ["tabela", "tabelas de preços (planos e créditos)"],
-      ["tabela-dias", "planos por dias"],
-      ["tabela-creditos", "pacotes de créditos"],
-      ["help", "ajuda sobre comandos e créditos"],
+      ["conta", "estado do VIP privado ou do grupo"],
+      ["tabela", "tabela principal de planos"],
+      ["help vip", "como funciona o VIP"],
     ],
   },
   {
@@ -144,11 +141,11 @@ export const MENU_CATEGORIES = [
       ["backup", "dados (a sessão só com backup sessao)"],
       ["restore", "dados (a sessão só com restore sessao)"],
       ["delete-backup", "apaga o backup do GitHub"], ["get-group-id"],
-      ["recarga-confirmar <id> [créditos]", "confirmar um pagamento"],
-      ["recarga-recusar <id>", "recusar um pagamento"],
-      ["recargas-pendentes", "pagamentos à espera"],
-      ["recarregar <créditos> @usuario", "adicionar créditos após pagamento"],
-      ["remover-creditos <créditos|tudo> @usuario", "remover créditos"],
+      ["ativar-grupo <dias>", "ativar o VIP do grupo (dentro do grupo)"],
+      ["grupos-ativos", "listar grupos VIP ativos"],
+      ["vip-ativar <dias> @usuario", "ativar VIP privado"],
+      ["vip-remover @usuario", "remover VIP privado"],
+      ["vips-ativos", "listar VIPs privados ativos"],
       ["banir <lid> [1h|1d|7d|30d] [motivo]", "banir do bot"],
       ["block-command <nome>"], ["unblock-command <nome>"], ["blocked-commands"],
       ["private-whitelist add <lid>", "autorizar no privado"],

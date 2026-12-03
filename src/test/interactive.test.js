@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { generateWAMessageContent } from "baileys";
 import {
+  clearInteractiveMenu,
   copyButton,
   createInteractiveActionId,
   handleInteractiveMenuReply,
@@ -211,13 +212,16 @@ test("menus interativos só aceitam o autor e fallback numérico preserva o ID",
     fallbackActions: [{ number: "1", id: menuText }],
     sendReply,
   });
+  const respostasAntes = replies.length;
   const unauthorizedNumber = await handleInteractiveMenuReply({
     chatId: "menu-number-owner-test@g.us",
     senderId: "outra-pessoa",
     text: "1",
     sendReply,
   });
-  assert.deepEqual(unauthorizedNumber, { handled: true });
+  // Um "1" de terceiros é conversa comum: não executa nada e não responde.
+  assert.equal(unauthorizedNumber, null);
+  assert.equal(replies.length, respostasAntes);
 
   await sendInteractiveWithFallback({
     socket: { sendMessage: async () => { throw new Error("fallback"); } },
@@ -239,6 +243,87 @@ test("menus interativos só aceitam o autor e fallback numérico preserva o ID",
     handled: false,
     selectedId: menuText,
   });
+});
+
+test("card enviado com sucesso também regista o fallback numérico", async () => {
+  const replies = [];
+  const menuText = "!exemplo-card-opcao";
+
+  await sendInteractiveWithFallback({
+    socket: { sendMessage: async () => ({ key: { id: "ok" } }) },
+    chatId: "menu-card-number@g.us",
+    ownerId: "autor",
+    content: { buttons: [{ buttonId: menuText }] },
+    fallbackText: "1. Opção 1",
+    fallbackActions: [{ number: "1", id: menuText }],
+    sendReply: async (text) => replies.push(text),
+  });
+
+  // O card abriu, mas o utilizador preferiu responder "1": o número tem de
+  // funcionar na mesma. Antes só era registado quando o card falhava.
+  const selection = await handleInteractiveMenuReply({
+    chatId: "menu-card-number@g.us",
+    senderId: "autor",
+    text: "1",
+    sendReply: async (text) => replies.push(text),
+  });
+
+  assert.deepEqual(selection, { handled: false, selectedId: menuText });
+});
+
+test("número de outro membro não faz o bot responder no grupo", async () => {
+  const chatId = "menu-terceiro@g.us";
+  const replies = [];
+
+  await sendInteractiveWithFallback({
+    socket: { sendMessage: async () => ({ key: { id: "ok" } }) },
+    chatId,
+    ownerId: "autor",
+    content: { buttons: [{ buttonId: "!exemplo" }] },
+    fallbackText: "1. Opção 1",
+    fallbackActions: [{ number: "1", id: "!exemplo" }],
+    sendReply: async (text) => replies.push(text),
+  });
+
+  const selection = await handleInteractiveMenuReply({
+    chatId,
+    senderId: "outro-membro",
+    text: "1",
+    sendReply: async (text) => replies.push(text),
+  });
+
+  assert.equal(selection, null, "conversa comum é ignorada em silêncio");
+  assert.deepEqual(replies, [], "o bot não comenta o '1' de terceiros");
+});
+
+test("menu curto não apaga um menu de prazo longo no mesmo chat", async () => {
+  const chatId = "menu-pagamento@s.whatsapp.net";
+  const ownerId = "dono";
+  const longToken = "!confirmar-pagamento";
+
+  await sendInteractiveWithFallback({
+    socket: { sendMessage: async () => ({ key: { id: "ok" } }) },
+    chatId,
+    ownerId,
+    content: { buttons: [{ buttonId: longToken }] },
+    fallbackText: "1. Confirmar",
+    fallbackActions: [{ number: "1", id: longToken }],
+    ttlMs: 10 * 60 * 60 * 1000,
+    sendReply: async () => {},
+  });
+
+  // Abrir o menu principal no mesmo chat não pode matar a confirmação de
+  // pagamento, que vale 10 horas.
+  clearInteractiveMenu(chatId, ownerId);
+
+  const selection = await handleInteractiveMenuReply({
+    chatId,
+    senderId: ownerId,
+    text: "1",
+    sendReply: async () => {},
+  });
+
+  assert.deepEqual(selection, { handled: false, selectedId: longToken });
 });
 
 test("modo texto (prefixo !) envia o texto sem tentar o card", async () => {

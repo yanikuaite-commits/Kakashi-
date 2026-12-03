@@ -1,5 +1,5 @@
 /**
- * Testes do conhecimento do bot injetado na IA (comandos + recarga).
+ * Testes do conhecimento do bot injetado na IA (comandos + acesso VIP).
  *
  * @author Dev Yanik
  */
@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 import {
   botKnowledgeText,
   commandCatalogText,
-  paymentGuideText,
+  accessGuideText,
   resetBotKnowledgeCache,
 } from "../services/botKnowledge.js";
 import { PREFIX } from "../config.js";
@@ -21,7 +21,8 @@ describe("catálogo de comandos", () => {
     assert.match(catalogo, /\[admin\]/);
     // Comandos que existem mesmo no projeto.
     assert.match(catalogo, /^anime: /m);
-    assert.match(catalogo, /^pagamento: /m);
+    assert.match(catalogo, /^tabela: /m);
+    assert.ok(!/^pagamento: /m.test(catalogo));
     assert.match(catalogo, /^ban: /m);
   });
 
@@ -42,25 +43,25 @@ describe("catálogo de comandos", () => {
   });
 });
 
-describe("guia de recarga", () => {
-  it("explica o fluxo de pagamento e mostra as tabelas reais", () => {
-    const guia = paymentGuideText();
+describe("guia de acesso VIP", () => {
+  it("explica o acesso VIP sem fluxo de pagamento", () => {
+    const guia = accessGuideText();
 
-    assert.match(guia, /COMO RECARREGAR/);
-    assert.match(guia, new RegExp(`${PREFIX}pagamento`));
-    assert.match(guia, /Reencaminha o SMS do comprovativo/);
-    assert.match(guia, /5 MT → 15 créditos/);
-    assert.match(guia, /7 dias → 20 MT → \+40 créditos/);
+    assert.match(guia, /COMO FUNCIONA O ACESSO/);
+    assert.match(guia, /ativação é manual/i);
+    assert.match(guia, new RegExp(`${PREFIX}tabela`));
+    assert.ok(!guia.includes(`${PREFIX}pagamento`));
+    assert.ok(!/MT|SMS|comprovativo/i.test(guia));
   });
 });
 
 describe("botKnowledgeText", () => {
-  it("junta o contexto do bot, o catálogo e a recarga", async () => {
+  it("junta o contexto do bot, o catálogo e o acesso VIP", async () => {
     const texto = await botKnowledgeText();
 
     assert.match(texto, /SOBRE O KAKASHI BOT/);
     assert.match(texto, /COMANDOS DISPONÍVEIS/);
-    assert.match(texto, /COMO RECARREGAR/);
+    assert.match(texto, /COMO FUNCIONA O ACESSO/);
   });
 
   it("cacheia o resultado entre chamadas", async () => {

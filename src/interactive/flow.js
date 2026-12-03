@@ -18,7 +18,7 @@
  *
  * O estado fica num Map por `chatId:ownerId`, com TTL de 2 minutos. A execução
  * reaproveita os comandos existentes: quem chama passa `dispatch`, que monta a
- * mensagem sintética e corre o `dynamicCommand` (prefixo, permissões, créditos,
+ * mensagem sintética e corre o `dynamicCommand` (prefixo, permissões, VIP,
  * erros e refluxo). Funções com `opcoes` (qualidade/formato) não usam `dispatch`:
  * guardam o link na sessão e abrem o menu de qualidade/formato em lista
  * (videoFormatMenu / audioFormatMenu), que baixa só depois da escolha.
@@ -105,6 +105,25 @@ function dropSession(session) {
 
 function clearPending(session) {
   if (session) session.pending = null;
+}
+
+/**
+ * O valor serve de entrada para a função pendente?
+ *
+ * É o que desempata um número no modo texto: "1" de uma proteção é entrada,
+ * mas "1" numa função de link é a opção 1 do card (voltar). Sem isto o modo
+ * texto (prefixo `!`) nunca conseguia ativar/desativar uma proteção.
+ */
+function pendingAcceptsValue(session, value, commonFunctions) {
+  if (!session?.pending) return false;
+
+  const categoria = getCategory(session.pending.categoriaId);
+  const funcao = getFunction(session.pending.categoriaId, session.pending.funcaoId);
+
+  if (!categoria || !funcao || funcao.aceita === "nenhum") return false;
+  if (!canAccess(categoria, session.permissions)) return false;
+
+  return validateInput(funcao, value, commonFunctions).ok;
 }
 
 /**
@@ -289,6 +308,11 @@ async function deliver({ socket, session, content, options, label }) {
 /* ═══════════ PASSO 1 · MENU PRINCIPAL ═══════════ */
 
 export async function sendMainCard({ socket, session }) {
+  // Voltar ao início cancela a entrada pendente: sem isto, depois de abrir uma
+  // função e voltar, o próximo "1" era lido como entrada da função antiga em
+  // vez de abrir a primeira categoria.
+  clearPending(session);
+
   const categorias = listCategories(session.permissions).filter(
     (categoria) => categoria.id !== "dono" || session.permissions.isOwner,
   );
@@ -348,6 +372,10 @@ export async function sendCategoriesCard({ socket, session }) {
 /* ═══════════ PASSO 2 · CARD DA CATEGORIA (COM A LISTA DE FUNÇÕES) ═══════════ */
 
 export async function sendCategoryCard({ socket, session, categoria }) {
+  // O mesmo vale para "Voltar às funções": a pendência da função anterior não
+  // pode continuar a consumir a próxima mensagem.
+  clearPending(session);
+
   const funcoes = listFunctions(categoria.id);
   const prefixo = prefixOf(session.chatId);
 
@@ -437,7 +465,13 @@ export async function sendFunctionsCard({ socket, session, categoria }) {
 /* ═══════════ PASSO 3 · CARD DA FUNÇÃO ═══════════ */
 
 export async function sendFunctionCard({ socket, session, categoria, funcao }) {
-  session.pending = { categoriaId: categoria.id, funcaoId: funcao.id, input: null };
+  // Funções sem entrada só executam pelo botão ▶️ (`run:`). Manter uma
+  // pendência aqui fazia qualquer texto livre disparar a função (ex.: abrir o
+  // grupo) sem o utilizador ter pedido.
+  session.pending =
+    funcao.aceita === "nenhum"
+      ? null
+      : { categoriaId: categoria.id, funcaoId: funcao.id, input: null };
   touch(session);
 
   const prefixo = prefixOf(session.chatId);
@@ -601,10 +635,15 @@ function validateInput(funcao, value, commonFunctions) {
   }
 
   if (funcao.aceita === "texto") {
-    if (texto.length < 2) return { ok: false, motivo: "texto" };
-    if (funcao.validador && !funcao.validador(texto)) {
-      return { ok: false, motivo: "texto" };
+    // Com `validador`, ele é a autoridade. O mínimo de 2 caracteres é só um
+    // palpite para texto livre e rejeitava o "1"/"0" das proteções, cujo
+    // validador aceita exatamente um dígito.
+    if (funcao.validador) {
+      if (!funcao.validador(texto)) return { ok: false, motivo: "texto" };
+      return { ok: true, input: texto };
     }
+
+    if (texto.length < 2) return { ok: false, motivo: "texto" };
     return { ok: true, input: texto };
   }
 
@@ -864,9 +903,13 @@ export async function handleGuidedFlow({
   const numero = /^\d{1,2}$/.test(value);
 
   // No fallback em texto (sem botões) os números navegam; com botões, o número
-  // é a entrada da função pendente (ex.: 1/0 das proteções).
+  // é a entrada da função pendente (ex.: 1/0 das proteções). Se a pendência
+  // aceita o número como entrada, ele ganha à navegação — é o que permite
+  // ativar/desativar uma proteção no modo texto.
   const numeroDeNavegacao =
-    numero && own?.cardFallback ? own.options.get(value) : null;
+    numero && own?.cardFallback && !pendingAcceptsValue(own, value, commonFunctions)
+      ? own.options.get(value)
+      : null;
 
   // Um menu de formato aberto (qualidade do vídeo / formato do áudio) tem
   // prioridade sobre a navegação: "1" é a primeira qualidade, não a opção 1 do
@@ -892,38 +935,45 @@ export async function handleGuidedFlow({
       return false;
     }
 
-    if (!canAccess(categoria, own.permissions)) {
+    // Função sem entrada não consome texto livre: só o botão ▶️ (`run:`)
+    // a executa. Uma pendência antiga é descartada e a mensagem segue como
+    // navegação normal.
+    if (funcao.aceita === "nenhum") {
       clearPending(own);
-      infoLog(
-        `[fluxo] ${ownerId} ficou sem permissão para ${categoria.id}; pendência cancelada`,
-      );
-      await sendReply("🚫 Esta categoria é restrita a administradores.").catch(
-        () => {},
-      );
-      return true;
-    }
+    } else {
+      if (!canAccess(categoria, own.permissions)) {
+        clearPending(own);
+        infoLog(
+          `[fluxo] ${ownerId} ficou sem permissão para ${categoria.id}; pendência cancelada`,
+        );
+        await sendReply("🚫 Esta categoria é restrita a administradores.").catch(
+          () => {},
+        );
+        return true;
+      }
 
-    const validacao = validateInput(funcao, value, commonFunctions);
+      const validacao = validateInput(funcao, value, commonFunctions);
 
-    if (!validacao.ok) {
-      await sendInvalidInput({
+      if (!validacao.ok) {
+        await sendInvalidInput({
+          session: own,
+          categoria,
+          funcao,
+          motivo: validacao.motivo,
+        });
+        return true;
+      }
+
+      await runFunction({
+        socket,
         session: own,
         categoria,
         funcao,
-        motivo: validacao.motivo,
+        input: validacao.input,
+        dispatch,
       });
       return true;
     }
-
-    await runFunction({
-      socket,
-      session: own,
-      categoria,
-      funcao,
-      input: validacao.input,
-      dispatch,
-    });
-    return true;
   }
 
   // Resolve número de fallback ou token de botão/lista.

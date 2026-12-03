@@ -52,7 +52,7 @@ test("menu de áudio respeita o autor e envia documento com nome e mimetype fixo
       true,
     );
 
-    assert.match(messages[0].content.text, /👤 \*Pedido de:\* @Pessoa A/);
+    assert.match(messages[0].content.text, /👤 \*Solicitante:\* @Pessoa A/);
     assert.match(messages[0].content.text, /⏳ \*Duração:\* 2:05/);
     assert.match(messages[0].content.text, /🌐 \*Fonte:\* YouTube/);
     // A LISTA de formato vai direto (quick_reply é proibido): listMessage com

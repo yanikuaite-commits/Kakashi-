@@ -273,6 +273,26 @@ export function parseFichas(texto) {
   return { baseCapa, fichas };
 }
 
+const indicesDePosters = new WeakMap();
+
+/** Índice título-normalizado → pôster, construído uma vez por lista de fichas. */
+function indiceDePosters(fichas) {
+  if (!Array.isArray(fichas)) return new Map();
+
+  let indice = indicesDePosters.get(fichas);
+  if (indice) return indice;
+
+  indice = new Map();
+  for (const ficha of fichas) {
+    if (!ficha?.poster) continue;
+    const chave = normalizar(ficha.titulo);
+    if (chave && !indice.has(chave)) indice.set(chave, ficha.poster);
+  }
+
+  indicesDePosters.set(fichas, indice);
+  return indice;
+}
+
 /**
  * URL completa do pôster de um título, ou `null`.
  *
@@ -290,11 +310,31 @@ export function posterDoTitulo(baseCapa, fichas, titulo) {
   const alvo = normalizar(titulo);
   if (!alvo) return null;
 
-  const ficha = fichas.find((f) => normalizar(f.titulo) === alvo);
-  if (!ficha?.poster) return null;
+  const poster = indiceDePosters(fichas).get(alvo);
+  if (!poster) return null;
 
-  const caminho = ficha.poster.startsWith("/") ? ficha.poster : `/${ficha.poster}`;
+  const caminho = poster.startsWith("/") ? poster : `/${poster}`;
   return `${baseCapa.replace(/\/$/, "")}${caminho}`;
+}
+
+const titulosNormalizados = new WeakMap();
+
+/**
+ * Títulos já normalizados da lista, calculados uma vez.
+ *
+ * O `busca.txt` tem ~38 mil títulos. Normalizar todos a cada pesquisa criava
+ * dezenas de milhares de strings por pedido; a lista vem da cache e não muda,
+ * por isso o resultado é reaproveitado (WeakMap: a lista pode ser recolhida).
+ */
+function normalizadosDe(itens) {
+  let titulos = titulosNormalizados.get(itens);
+
+  if (!titulos || titulos.length !== itens.length) {
+    titulos = itens.map((item) => normalizar(item?.titulo));
+    titulosNormalizados.set(itens, titulos);
+  }
+
+  return titulos;
 }
 
 /**
@@ -316,17 +356,18 @@ export function filtrarPorTermo(itens, alvo, limite = 20) {
   const termo = normalizar(alvo);
   if (termo.length < 2) return [];
 
-  const estritos = itens.filter((item) => normalizar(item.titulo).includes(termo));
+  const titulos = normalizadosDe(itens);
+  const estritos = itens.filter((_, index) => titulos[index].includes(termo));
   if (estritos.length) return estritos.slice(0, limite);
 
   const tokens = termo.split(" ").filter(Boolean);
   const minimo = Math.max(1, Math.ceil(tokens.length / 2));
 
   return itens
-    .map((item) => {
-      const titulo = normalizar(item.titulo);
-      return { item, score: tokens.filter((t) => titulo.includes(t)).length };
-    })
+    .map((item, index) => ({
+      item,
+      score: tokens.filter((t) => titulos[index].includes(t)).length,
+    }))
     .filter(({ score }) => score >= minimo)
     .sort((a, b) => b.score - a.score)
     .slice(0, limite)
@@ -354,14 +395,46 @@ async function fetchText(url) {
   }
 }
 
-/** Lê um ficheiro do catálogo, com cache em memória (o processo dura). */
+/**
+ * Cache do catálogo já PARSEADO.
+ *
+ * O `busca.txt` tem ~38 mil linhas e o `fichas.txt` ~39 mil. Parsear os dois a
+ * cada pesquisa enchia o heap e o RSS subia para centenas de MB sem descer
+ * (medido: ~276 MB depois de 10 pesquisas, com apenas ~8 MB de heap vivo). O
+ * texto e os objetos parseados ficam guardados uma vez; as pesquisas seguintes
+ * só filtram.
+ *
+ * `busca.txt` e `fichas.txt` são usados em toda a pesquisa e nunca saem. Os
+ * ficheiros por letra (séries/filmes) têm um teto, para a cache não crescer
+ * com o catálogo inteiro.
+ */
 const cache = new Map();
+const ARQUIVOS_ESSENCIAIS = new Set(["busca.txt", "fichas.txt"]);
+const MAX_ARQUIVOS_CACHEADOS = 24;
 
-async function lerArquivo(nome) {
+function podarCache() {
+  if (cache.size <= MAX_ARQUIVOS_CACHEADOS) return;
+
+  for (const nome of cache.keys()) {
+    if (cache.size <= MAX_ARQUIVOS_CACHEADOS) break;
+    if (ARQUIVOS_ESSENCIAIS.has(nome)) continue;
+    cache.delete(nome);
+  }
+}
+
+async function lerArquivoParseado(nome, parsear) {
   if (cache.has(nome)) return cache.get(nome);
+
   const texto = await fetchText(`${CATALOGO}/${nome}`);
-  cache.set(nome, texto);
-  return texto;
+
+  // Uma falha de rede NÃO pode ficar cacheada: o próximo pedido tem de tentar
+  // de novo em vez de o catálogo ficar vazio até o processo reiniciar.
+  if (texto == null) return null;
+
+  const valor = parsear(texto);
+  cache.set(nome, valor);
+  podarCache();
+  return valor;
 }
 
 /** Limpa a cache do catálogo (usado pelos testes). */
@@ -383,7 +456,11 @@ async function acharEpisodios(ref) {
   const alvoTitulo = normalizar(ref.t);
   const alvoAno = String(ref.a || "").trim();
 
-  const indice = parseSeriesIndice(await lerArquivo(`series-${letraArquivo(ref.l)}.txt`));
+  const indice =
+    (await lerArquivoParseado(
+      `series-${letraArquivo(ref.l)}.txt`,
+      parseSeriesIndice,
+    )) || [];
   const entrada = indice.find(
     (item) =>
       normalizar(item.titulo) === alvoTitulo && (!alvoAno || !item.ano || item.ano === alvoAno),
@@ -394,8 +471,12 @@ async function acharEpisodios(ref) {
     : Array.from({ length: MAX_PEDACO + 1 }, (_, i) => i);
 
   for (const pedaco of pedacos) {
-    const texto = await lerArquivo(`series-${letraArquivo(ref.l)}-${pedaco}.txt`);
-    const bloco = parseSeriesBlocos(texto).find(
+    const blocos =
+      (await lerArquivoParseado(
+        `series-${letraArquivo(ref.l)}-${pedaco}.txt`,
+        parseSeriesBlocos,
+      )) || [];
+    const bloco = blocos.find(
       (b) =>
         normalizar(b.titulo) === alvoTitulo && (!alvoAno || !b.ano || b.ano === alvoAno),
     );
@@ -403,6 +484,33 @@ async function acharEpisodios(ref) {
   }
 
   return [];
+}
+
+const filtrosPorIndice = new WeakMap();
+
+/**
+ * Sub-lista do índice por tipo, calculada uma vez.
+ *
+ * O `filtrarPorTermo` guarda os títulos normalizados por lista; se a lista
+ * fosse recriada a cada pesquisa esse cache nunca era aproveitado.
+ */
+function itensPorTipo(indice, tipos) {
+  let filtros = filtrosPorIndice.get(indice);
+
+  if (!filtros) {
+    filtros = new Map();
+    filtrosPorIndice.set(indice, filtros);
+  }
+
+  const chave = tipos.join(",");
+  if (!filtros.has(chave)) {
+    filtros.set(
+      chave,
+      indice.filter((item) => tipos.includes(item.tipo)),
+    );
+  }
+
+  return filtros.get(chave);
 }
 
 /**
@@ -419,12 +527,15 @@ export async function search(termo, limite = 20) {
   const alvo = normalizar(termo);
   if (alvo.length < 2) return [];
 
-  const indice = parseBusca(await lerArquivo("busca.txt"));
+  const indice = (await lerArquivoParseado("busca.txt", parseBusca)) || [];
   // Filmes entram por omissão; o dono pode voltar a excluí-los com
   // `MEGACINE_TIPOS_EXCLUIDOS=filmes`.
   const tipos = MEGACINE_TIPOS_EXCLUIDOS.includes("filmes") ? ["s"] : ["s", "f"];
-  const itens = indice.filter((item) => tipos.includes(item.tipo));
-  const { baseCapa, fichas } = parseFichas(await lerArquivo("fichas.txt"));
+  const itens = itensPorTipo(indice, tipos);
+  const { baseCapa, fichas } = (await lerArquivoParseado(
+    "fichas.txt",
+    parseFichas,
+  )) || { baseCapa: "", fichas: [] };
 
   const out = [];
   const vistos = new Set();
@@ -614,7 +725,11 @@ export function faixasDoFilme(filme) {
  */
 async function acharFilme(ref) {
   const alvo = normalizar(ref.t);
-  const filmes = parseFilmes(await lerArquivo(`filmes-${letraArquivo(ref.l)}.txt`));
+  const filmes =
+    (await lerArquivoParseado(
+      `filmes-${letraArquivo(ref.l)}.txt`,
+      parseFilmes,
+    )) || [];
 
   return filmes.find((f) => normalizar(f.titulo) === alvo) || null;
 }
@@ -685,7 +800,7 @@ export async function getFilmeStream(slug, faixa = "") {
 }
 
 /**
- * Confirma que a fonte responde antes de cobrar créditos.
+ * Confirma que a fonte responde antes de iniciar o download.
  *
  * @param {string} url
  * @param {string} [referer] o `Referer` que o CDN exige (por omissão o do site)

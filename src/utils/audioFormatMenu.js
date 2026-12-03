@@ -6,8 +6,7 @@
  *    guarda o ficheiro e envia a LISTA single-select de 4 formatos. Escolher
  *    (`fmt:audio|ptt|doc|docname`) entrega no formato pedido.
  * 2. "source" (fluxo guiado): a pendência guarda SÓ o link; escolher o formato
- *    é o gatilho do download (créditos incluídos), que é entregue no formato
- *    escolhido. Conguências passam por `withCreditsContext`.
+ *    é o gatilho do download, que é entregue no formato escolhido.
  *
  * Nunca mais card com quick_reply: a lista é enviada direto (o WhatsApp
  * descarta quick_reply em silêncio). Fallback numerado 1-4 em texto.
@@ -25,7 +24,6 @@ import {
   singleSelectList,
 } from "./interactive.js";
 import { errorLog, infoLog } from "./logger.js";
-import { withCreditsContext } from "../services/credits.js";
 import { downloadByCommand } from "../services/downloader.js";
 
 // TTL da pendência: 2 minutos para escolher o formato.
@@ -548,9 +546,7 @@ export async function handleAudioFormatReply({
     pending.downloading = true;
     try {
       await sendReply("⬇️ Baixando o áudio...").catch(() => {});
-      const data = await withCreditsContext(pending.jid, () =>
-        downloadByCommand("play-audio", pending.source),
-      );
+      const data = await downloadByCommand("play-audio", pending.source);
       pending.payload = normalizePayload(data);
       dropPending(pending);
       await deliverAndConfirm(pending, choice, helpers, sendReply, sendErrorReply, onFinished);

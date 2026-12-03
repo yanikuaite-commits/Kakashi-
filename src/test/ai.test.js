@@ -65,7 +65,7 @@ describe("prompt de sistema da IA", () => {
     assert.match(GROQ_SYSTEM_PROMPT, /recusa/i);
     assert.match(GROQ_SYSTEM_PROMPT, /tudo bem/i);
     assert.match(GROQ_SYSTEM_PROMPT, /COMANDOS DISPONÍVEIS/);
-    assert.match(GROQ_SYSTEM_PROMPT, /COMO RECARREGAR/);
+    assert.match(GROQ_SYSTEM_PROMPT, /COMO FUNCIONA O ACESSO/);
   });
 
   it("pede respostas curtas e uma temperatura baixa", () => {
@@ -136,7 +136,7 @@ describe("askGroq", () => {
 
     assert.strictEqual(sistemas[0].content, GROQ_SYSTEM_PROMPT);
     assert.match(sistemas[1].content, /COMANDOS DISPONÍVEIS/);
-    assert.match(sistemas[1].content, /COMO RECARREGAR/);
+    assert.match(sistemas[1].content, /COMO FUNCIONA O ACESSO/);
     assert.ok(!sistemas.some((m) => m.content === GROQ_OWNER_CONTEXT_PROMPT));
     assert.ok(
       !sistemas.some((m) => /ESTADO ATUAL DO BOT \(dados reais/.test(m.content)),

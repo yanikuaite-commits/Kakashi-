@@ -151,3 +151,31 @@ test("sources aponta para o master e leva a altura de cada degrau", async () => 
   );
 });
 
+test("pesquisas repetidas reaproveitam os blocos de animes já parseados", async () => {
+  process.env.SAIMO_CATALOG_BASE = "https://catalogo.saimo.test";
+
+  let animes = 0;
+
+  mock.method(globalThis, "fetch", async (url) => {
+    const alvo = String(url);
+    const responder = (texto) => ({ ok: true, status: 200, text: async () => texto });
+
+    if (alvo.includes("links-animes.txt")) {
+      animes += 1;
+      return responder("@Naruto\t2002\t46260\n1\t1\tdub\thttps://x/n.mp4");
+    }
+    if (alvo.includes("fichas.txt")) {
+      return responder("capa: https://img/w342");
+    }
+    return { ok: false, status: 404, text: async () => "404" };
+  });
+
+  const { search, limparCacheAnimes } = await import("../services/saimoAnime.js");
+  limparCacheAnimes();
+
+  await search("naruto");
+  await search("naruto");
+
+  assert.equal(animes, 1, "o links-animes.txt é lido uma vez, não a cada pesquisa");
+});
+

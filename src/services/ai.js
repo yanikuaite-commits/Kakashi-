@@ -20,6 +20,11 @@ import { aiActionHelpText } from "./botCommands.js";
 
 const histories = new Map();
 
+// `GROQ_HISTORY_SIZE` limita as mensagens por chat, não o número de chats. Num
+// bot com muitos grupos, o mapa crescia sem teto; 100 conversas é folgado para
+// o uso real e mantém a memória limitada.
+const MAX_CHAT_HISTORIES = 100;
+
 // Status em que vale a pena tentar o próximo modelo da lista.
 const RETRYABLE_STATUS = [429, 500, 502, 503];
 
@@ -58,7 +63,7 @@ export async function askGroq(
   // existe) vão junto.
   const system = [{ role: "system", content: GROQ_SYSTEM_PROMPT }];
 
-  // Conhecimento do bot (comandos reais + fluxo de recarga) para todos: é o que
+  // Conhecimento do bot (comandos reais + acesso VIP) para todos: é o que
   // permite responder a "como recarregar?" sem inventar. Se a leitura falhar, a
   // IA responde sem o guia em vez de o comando rebentar.
   try {
@@ -130,7 +135,17 @@ export async function askGroq(
         : answer;
 
       messages.push({ role: "assistant", content: historico });
+
+      // Reinserir move o chat para o fim (Map preserva a ordem de inserção):
+      // assim a remoção abaixo descarta a conversa usada há mais tempo.
+      histories.delete(chatId);
       histories.set(chatId, messages.slice(-GROQ_HISTORY_SIZE));
+
+      while (histories.size > MAX_CHAT_HISTORIES) {
+        const maisAntigo = histories.keys().next().value;
+        if (maisAntigo === undefined || maisAntigo === chatId) break;
+        histories.delete(maisAntigo);
+      }
 
       return { text: answer, action };
     } catch (error) {

@@ -74,7 +74,7 @@ export function formatMessage({
       .join("\n")
       .trim();
 
-    const cabecalho = titulo ? `*${toStylizedText(titulo).toUpperCase()}*` : "";
+    const cabecalho = titulo ? `*${titulo.toUpperCase()}*` : "";
     const partes = [cabecalho, corpo].filter(Boolean).join("\n\n");
 
     return rodape ? `${partes}\n\n${rodape}` : partes;
@@ -93,10 +93,9 @@ export function formatMessage({
     return finalMessage;
   }
 
-  const nomeEstilizado = toStylizedText(BOT_DISPLAY_NAME);
   const secao = titulo
-    ? `╭━━ ༺ ${icone} *${nomeEstilizado.toUpperCase()} • ${toStylizedText(titulo).toUpperCase()}* ༻ ━━╮`
-    : `╭━━ ༺ ${icone} *${nomeEstilizado.toUpperCase()}* ༻ ━━╮`;
+    ? `╭━━ ༺ ${icone} *${BOT_DISPLAY_NAME.toUpperCase()} • ${titulo.toUpperCase()}* ༻ ━━╮`
+    : `╭━━ ༺ ${icone} *${BOT_DISPLAY_NAME.toUpperCase()}* ༻ ━━╮`;
 
   const linhas = [
     secao,

@@ -159,7 +159,17 @@ function clearPendingMenu(menu) {
 
 export function clearInteractiveMenu(chatId, ownerId) {
   if (!ownerId) return;
-  clearPendingMenu(pendingMenus.get(pendingKey(chatId, ownerId)));
+
+  const menu = pendingMenus.get(pendingKey(chatId, ownerId));
+  if (!menu) return;
+
+  // Um menu curto não pode matar um menu de prazo longo no mesmo chat: abrir
+  // `.tabela` no privado do dono não pode cancelar um menu que ainda vale
+  // horas. O `registerMenu` já preserva o prazo mais longo; aqui aplica-se a
+  // mesma regra à limpeza explícita.
+  if (menu.expiresAt - Date.now() > INTERACTIVE_MENU_TTL_MS) return;
+
+  clearPendingMenu(menu);
 }
 
 function registerMenu({
@@ -199,9 +209,9 @@ function registerMenu({
     });
   }
 
-  // Um menu curto não pode encurtar um menu longo já aberto no mesmo chat: a
-  // confirmação de pagamento vale 10 horas, e abrir o menu principal (2 min) na
-  // mesma conversa matava-a em 2 minutos. Fica o prazo mais longo dos dois.
+  // Um menu curto não pode encurtar um menu longo já aberto no mesmo chat:
+  // abrir o menu principal (2 min) na mesma conversa não pode matar um menu
+  // que ainda vale horas. Fica o prazo mais longo dos dois.
   const restante = previous?.expiresAt
     ? Math.max(0, previous.expiresAt - Date.now())
     : 0;
@@ -259,6 +269,11 @@ export async function handleInteractiveMenuReply({
   }
 
   if (!own || menu.ownerId !== senderId) {
+    // Um "1" no grupo é conversa comum: responder aqui fazia o bot comentar
+    // cada mensagem de terceiros enquanto um menu estava aberto. Só um token
+    // (toque num botão/lista) é tentativa explícita de usar o menu alheio.
+    if (!tokenMenu) return null;
+
     await sendReply("🚫 Este menu pertence a quem fez o pedido. Só essa pessoa pode escolher.");
     return { handled: true };
   }
@@ -398,6 +413,7 @@ export async function sendInteractiveWithFallback({
       ownerId,
       ids: idsFromContent(content),
       responseMappings,
+      fallbackActions,
       sendReply,
       ttlMs,
       onExpire,

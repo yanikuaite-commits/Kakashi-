@@ -305,3 +305,34 @@ test("getEpisodeStream devolve candidatos das duas faixas", async () => {
   assert.equal(ep.candidatos[0], "http://x/s01e01-dub.mp4");
   assert.ok(ep.candidatos.includes("http://x/s01e01-leg.mp4"));
 });
+
+test("pesquisas repetidas reaproveitam o catálogo já parseado", async () => {
+  process.env.SAIMO_CATALOG_BASE = "https://catalogo.saimo.test";
+
+  let buscas = 0;
+  let fichas = 0;
+
+  mock.method(globalThis, "fetch", async (url) => {
+    const alvo = String(url);
+    const responder = (texto) => ({ ok: true, status: 200, text: async () => texto });
+
+    if (alvo.endsWith("/busca.txt")) {
+      buscas += 1;
+      return responder("Dual Show\ts\tZ\t2020");
+    }
+    if (alvo.endsWith("/fichas.txt")) {
+      fichas += 1;
+      return responder("capa: https://img/w342");
+    }
+    return { ok: false, status: 404, text: async () => "404" };
+  });
+
+  const { search } = await import("../services/saimo.js");
+
+  await search("dual show");
+  await search("dual show");
+
+  // O `busca.txt` e o `fichas.txt` são parseados uma vez, não a cada pesquisa.
+  assert.equal(buscas, 1);
+  assert.equal(fichas, 1);
+});

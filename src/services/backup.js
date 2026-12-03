@@ -81,7 +81,7 @@ export function publicDestinationError(
 /**
  * Recusa enviar o backup para um repositório público.
  *
- * O arquivo leva o `.env` (segredos) e o `database/` (créditos, pagamentos
+ * O arquivo leva o `.env` (segredos) e o `database/` (VIP, planos de grupo,
  * pendentes e os LIDs dos clientes). Num repositório público isso fica à vista
  * de qualquer pessoa, e um ficheiro publicado continua acessível no histórico
  * de commits mesmo depois de apagado — apagar não desfaz a exposição.
@@ -112,7 +112,7 @@ async function assertBackupDestinationIsPrivate(config) {
 /**
  * Candidatos a backup, com o que exigem.
  *
- * `database/` é o estado do bot (créditos, pagamentos pendentes, avisos,
+ * `database/` é o estado do bot (VIP, planos de grupo, avisos,
  * prefixos, silenciados, restrições). O `.env` traz os segredos.
  *
  * `assets/auth/baileys` é a SESSÃO do WhatsApp: as chaves privadas de

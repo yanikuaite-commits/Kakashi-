@@ -48,7 +48,7 @@ export const OWNER_LID = "275381038891241@lid";
 // ==========================================================================
 // true = o dono usa todos os comandos do bot na conversa privada (membro,
 // admin e dono), mesmo com o bot desativado, sem estar na lista de privados
-// e sem gastar créditos. false = no privado vale só o que vale para membros.
+// e sem depender do VIP. false = no privado vale só o que vale para membros.
 export const OWNER_PRIVATE_ALL = true;
 
 // Em chat privado não existe "participant", então o bot reconhece o dono pelo
@@ -185,7 +185,7 @@ export const GROQ_SYSTEM_PROMPT = `Você é o Kakashi Bot, um bot de WhatsApp. F
 
 Podes responder a:
 1. Conversa básica: cumprimentos ("tudo bem?", "bom dia"), quem és tu e o que fazes. Nestes casos responde em uma frase curta e simpática (ex.: "Tudo bem! E contigo? Em que posso ajudar?"). Não uses rodeios nem discursos.
-2. Dúvidas sobre o Kakashi Bot: comandos, como usar cada um, como recarregar créditos, preços, planos, erros, instalação, animes, downloads e afins. Tens abaixo um bloco "COMANDOS DISPONÍVEIS" e "COMO RECARREGAR" com os dados reais: usa-os como verdade, indica o comando exato (com o prefixo) e não inventes comandos nem valores.
+2. Dúvidas sobre o Kakashi Bot: comandos, como usar cada um, como comprar VIP/dias, preços, planos, erros, instalação, animes, downloads e afins. Tens abaixo um bloco "COMANDOS DISPONÍVEIS" e "COMO FUNCIONA O ACESSO" com os dados reais: usa-os como verdade, indica o comando exato (com o prefixo) e não inventes comandos nem valores.
 3. Matemática simples: soma, subtração, multiplicação, divisão, porcentagem, regra de três e contas básicas. Mostra a conta e o resultado na mesma linha.
 
 Para qualquer outro assunto (notícias, política, saúde, receitas, fofoca, conselhos pessoais, programação genérica fora do bot, etc.), recusa em uma frase curta: diz que só ajudas com o Kakashi Bot, contas simples e conversa básica.
@@ -193,8 +193,8 @@ Para qualquer outro assunto (notícias, política, saúde, receitas, fofoca, con
 Regras:
 - no máximo 3 frases ou 60 palavras; sem introdução e sem despedida;
 - sem listas longas e sem emojis decorativos;
-- usa os blocos "COMANDOS DISPONÍVEIS" e "COMO RECARREGAR" para responder sobre o bot; se algo não estiver lá, diz que não sabes;
-- se receberes um bloco "ESTADO ATUAL DO BOT", usa-o como verdade para responder sobre números e estado reais do bot (whitelist, banidos, créditos, etc.).`;
+- usa os blocos "COMANDOS DISPONÍVEIS" e "COMO FUNCIONA O ACESSO" para responder sobre o bot; se algo não estiver lá, diz que não sabes;
+- se receberes um bloco "ESTADO ATUAL DO BOT", usa-o como verdade para responder sobre números e estado reais do bot (whitelist, banidos, VIPs, grupos VIP, etc.).`;
 
 // Instrução extra dada APENAS ao dono, quando o bot injeta o estado real.
 // Fica separada do prompt público para o âmbito de membros não mudar.
@@ -326,21 +326,17 @@ export const PAIRING_SECRET = process.env.PAIRING_SECRET || "KakashiPairing2026"
 export const PAIRING_NUMBER = process.env.PAIRING_NUMBER || "";
 
 // ==========================================================================
-// SISTEMA DE CRÉDITOS
+// FUSO, CONTACTO E COMANDOS LIVRES
 // ==========================================================================
 
-// Fuso usado no reset diário dos créditos e do planejamento semanal.
-// Moçambique usa UTC+2 o ano inteiro (sem horário de verão).
-export const CREDITS_TIMEZONE = "Africa/Maputo";
+// Fuso do bot. Moçambique usa UTC+2 o ano inteiro (sem horário de verão).
+export const BOT_TIMEZONE = "Africa/Maputo";
 
-// Créditos gratuitos renovados todos os dias às 00h00 (horário de Moçambique).
-export const DAILY_FREE_CREDITS = 10;
-
-// Contato do dono para receber pagamento e recarregar créditos.
+// Contato do dono para pedidos de ativação VIP.
 // Use o número com DDI e DDD, apenas dígitos (ex: "258840000000").
 export const OWNER_CONTACT = "258834788141";
 
-// Comandos isentos de créditos (navegação, ajuda e a própria conta).
+// Comandos de navegação e ajuda: funcionam sem VIP.
 // A comparação usa o nome "oficial" do comando (não os atalhos).
 export const FREE_COMMANDS = [
   "ping",
@@ -353,73 +349,7 @@ export const FREE_COMMANDS = [
   "suporte",
   "exemplos-de-mensagens",
   "tabela",
-  "tabela-dias",
-  "tabela-creditos",
-  "pagamento",
 ];
-
-// Hierarquia de custo dos downloads, do mais leve ao mais pesado.
-//
-// O degrau é um nome e não um número solto para o preço viver num sítio só:
-// subir o vídeo de rede social não pode obrigar a acertar seis linhas iguais.
-// A âncora é o degrau leve (3 créditos), que é o download mais barato do bot.
-export const DOWNLOAD_CREDIT_TIERS = {
-  leve: 3, // áudio curto e imagem: quase não gastam banda
-  medio: 4, // vídeo de rede social: um ficheiro, sem pesquisa
-  pesado: 5, // YouTube: pesquisa + melhor qualidade disponível
-};
-
-// Custo em créditos por comando (nome oficial do comando).
-// Comandos de membro que não estão aqui gastam DEFAULT_COMMAND_CREDITS.
-export const COMMAND_CREDITS = {
-  // Downloads — os degraus de DOWNLOAD_CREDIT_TIERS, do leve ao pesado.
-  "tik-tok-audio": DOWNLOAD_CREDIT_TIERS.leve,
-  pinterest: DOWNLOAD_CREDIT_TIERS.leve,
-  "tik-tok": DOWNLOAD_CREDIT_TIERS.medio,
-  instagram: DOWNLOAD_CREDIT_TIERS.medio,
-  facebook: DOWNLOAD_CREDIT_TIERS.medio,
-  "x-twitter": DOWNLOAD_CREDIT_TIERS.medio,
-  baixar: DOWNLOAD_CREDIT_TIERS.medio,
-  "play-video": DOWNLOAD_CREDIT_TIERS.pesado,
-  "play-audio": DOWNLOAD_CREDIT_TIERS.pesado,
-  // Navegação: só pesquisa, sem baixar nada.
-  anime: 2,
-  megacine: 2,
-  "yt-search": 5,
-  // Inteligência artificial
-  "deepseek": 6,
-  "gemini": 6,
-  "gpt-5-mini": 7,
-  "flux": 8,
-  "ia-sticker": 9,
-  "tts": 6,
-  // Mídia, stickers e utilidades
-  "sticker": 5,
-  "rename": 5,
-  "attp": 5,
-  "ttp": 5,
-  "brat": 5,
-  "bratvid": 7,
-  "to-mp3": 6,
-  "togif": 6,
-  "toimage": 5,
-  "transcrever": 8,
-  "removebg": 7,
-  "gerar-link": 6,
-};
-
-// Custo de qualquer outro comando de membro não listado acima.
-export const DEFAULT_COMMAND_CREDITS = 5;
-
-// Custo por episódio de anime baixado. A pesquisa e o menu custam
-// `COMMAND_CREDITS.anime` (2 créditos, barato porque só pesquisar não gasta
-// banda), mas cada episódio efetivamente baixado custa isto: o gasto real é o
-// download, não a navegação.
-//
-// 13 créditos, abaixo do degrau mais pesado dos vídeos: um episódio é um
-// download longo, e a 10 créditos/dia gratuitos continua a exigir recarga
-// (cerca de um episódio por dia), sem tornar o comando inútil.
-export const ANIME_EPISODE_CREDITS = 13;
 
 // ==========================================================================
 // ANTI-FLOOD
@@ -502,40 +432,6 @@ export const DOWNLOAD_QUEUE_TIMEOUT_MS = positiveIntFromEnv(
 
 
 // ==========================================================================
-// PAGAMENTOS E RECARGAS (e-mola / m-pesa)
-// ==========================================================================
-// Números que recebem os pagamentos. O bot só trata como pagamento as
-// mensagens de SMS que citem um destes números.
-export const PAYMENT_E_MOLA_NUMBER = process.env.PAYMENT_E_MOLA_NUMBER || "865672009";
-export const PAYMENT_M_PESA_NUMBER = process.env.PAYMENT_M_PESA_NUMBER || "850446446";
-
-// Titular de cada número, mostrado pelo comando `.pagamento` por baixo do
-// respetivo número. O nome confirma ao usuário para quem está a transferir.
-export const PAYMENT_E_MOLA_NAME = process.env.PAYMENT_E_MOLA_NAME || "Yanik";
-export const PAYMENT_M_PESA_NAME = process.env.PAYMENT_M_PESA_NAME || "Helton";
-
-// Quanto tempo o dono tem para confirmar uma recarga antes de a transação
-// caducar (10 horas). Depois disso o usuário tem de enviar o pagamento de novo.
-export const PAYMENT_CONFIRM_TTL_MS =
-  Number(process.env.PAYMENT_CONFIRM_TTL_MS) || 10 * 60 * 60 * 1000;
-
-// Créditos extras para mídias longas/pesadas.
-// A duração é usada quando a API informa; senão, o tamanho do arquivo.
-export const MEDIA_CREDITS_BY_DURATION = [
-  { minSeconds: 0, credits: 0 },
-  { minSeconds: 3 * 60, credits: 2 },
-  { minSeconds: 10 * 60, credits: 4 },
-  { minSeconds: 30 * 60, credits: 6 },
-];
-
-export const MEDIA_CREDITS_BY_SIZE = [
-  { minBytes: 0, credits: 0 },
-  { minBytes: 10 * 1024 * 1024, credits: 2 },
-  { minBytes: 30 * 1024 * 1024, credits: 4 },
-  { minBytes: 60 * 1024 * 1024, credits: 6 },
-];
-
-// ==========================================================================
 // YT-DLP (downloader local, recomendado em Docker)
 // ==========================================================================
 // O binário "yt-dlp_linux" é instalado pelo Dockerfile (e por
@@ -581,7 +477,7 @@ export const VIDEO_FIX_TIMEOUT_MS = Number(
 // ==========================================================================
 // MONGODB (persistência durável; opcional)
 // ==========================================================================
-// Com `MONGODB_URI` definido, o estado (créditos, assinaturas, banimentos,
+// Com `MONGODB_URI` definido, o estado (VIP, planos de grupo, banimentos,
 // prefixos, ...) passa a ser gravado no MongoDB Atlas em vez de só no disco do
 // host — que num host de disco efémero é apagado a cada deploy. Sem a
 // variável, o bot mantém o comportamento antigo (JSON em disco),
@@ -601,7 +497,7 @@ export const MONGODB_SERVER_SELECTION_TIMEOUT_MS = Number(
   process.env.MONGODB_SERVER_SELECTION_TIMEOUT_MS || 5000,
 );
 // Atraso entre a alteração em memória e a gravação no Mongo. Agrupa rajadas de
-// escritas (o anti-flood e os créditos escrevem em sequência) num só pedido,
+// escritas (o anti-flood e os planos escrevem em sequência) num só pedido,
 // reduzindo round-trips e o risco de throttling no plano M0.
 export const MONGODB_FLUSH_DEBOUNCE_MS = Number(
   process.env.MONGODB_FLUSH_DEBOUNCE_MS || 1000,
@@ -701,16 +597,6 @@ export const MEGACINE_TIPOS_EXCLUIDOS = (
   .split(",")
   .map((tipo) => tipo.trim().toLowerCase())
   .filter(Boolean);
-
-// Custo por episódio baixado. A pesquisa e o menu são baratos
-// (`COMMAND_CREDITS.megacine`), porque só pesquisar não gasta banda — o gasto
-// real é o download.
-//
-// Mesmo valor dos animes: as duas funções baixam um episódio, e preços
-// diferentes para o mesmo trabalho seriam arbitrários.
-export const MEGACINE_DOWNLOAD_CREDITS = Number(
-  process.env.MEGACINE_DOWNLOAD_CREDITS || ANIME_EPISODE_CREDITS,
-);
 
 // Teto do download de séries/doramas. As séries do Saimo são MP4 diretos e
 // passam com frequência dos 500 MB (medidos: 509 a 752 MB em 6 de 7 títulos).

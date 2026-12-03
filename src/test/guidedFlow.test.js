@@ -522,3 +522,116 @@ test("botão Dono aparece em todos os cards do fluxo guiado", async () => {
   }
 });
 
+test("voltar às funções cancela a entrada pendente e o número volta a navegar", async () => {
+  limpar();
+  const ambiente = criarAmbiente();
+
+  await openGuidedSession({
+    socket: ambiente.socket,
+    chatId: GROUP,
+    ownerId: DONO,
+    ownerName: "Membro",
+    sendReply: ambiente.sendReply,
+    permissions: { isOwner: false, isAdmin: false },
+  });
+
+  const fluxo = (text) =>
+    handleGuidedFlow({
+      socket: ambiente.socket,
+      chatId: GROUP,
+      senderId: DONO,
+      text,
+      commonFunctions: {},
+      sendReply: ambiente.sendReply,
+      dispatch: async () => {},
+    });
+
+  await fluxo("cat:download");
+  await fluxo("fn:download:tiktok");
+  assert.equal(getGuidedSession(GROUP, DONO).pending.funcaoId, "tiktok");
+
+  // Voltar tem de esquecer a função: antes o "1" seguinte era consumido como
+  // link da TikTok e o utilizador não conseguia navegar.
+  await fluxo("back:download");
+  assert.equal(getGuidedSession(GROUP, DONO).pending, null);
+
+  await fluxo("1");
+  assert.equal(
+    getGuidedSession(GROUP, DONO).pending.funcaoId,
+    "tiktok",
+    "o número abriu a primeira função da categoria",
+  );
+});
+
+test("função sem entrada não dispara com texto livre", async () => {
+  limpar();
+  const ambiente = criarAmbiente();
+
+  await openGuidedSession({
+    socket: ambiente.socket,
+    chatId: GROUP,
+    ownerId: DONO,
+    ownerName: "Dono",
+    sendReply: ambiente.sendReply,
+    permissions: { isOwner: true, isAdmin: true },
+  });
+
+  const fluxo = (text, dispatch = async () => {}) =>
+    handleGuidedFlow({
+      socket: ambiente.socket,
+      chatId: GROUP,
+      senderId: DONO,
+      text,
+      commonFunctions: {},
+      sendReply: ambiente.sendReply,
+      dispatch,
+    });
+
+  await fluxo("cat:admin");
+  await fluxo("fn:admin:link-grupo");
+  assert.equal(getGuidedSession(GROUP, DONO).pending, null);
+
+  const chamadas = [];
+  const tratado = await fluxo("oi", async (dados) => chamadas.push(dados));
+
+  assert.equal(tratado, false, "texto livre não é o botão ▶️");
+  assert.deepEqual(chamadas, [], "a função não pode correr sozinha");
+});
+
+test("modo texto: 1/0 de uma proteção é entrada, não navegação", async () => {
+  limpar();
+  const ambiente = criarAmbiente();
+
+  await openGuidedSession({
+    socket: ambiente.socket,
+    chatId: GROUP,
+    ownerId: DONO,
+    ownerName: "Admin",
+    sendReply: ambiente.sendReply,
+    permissions: { isOwner: true, isAdmin: true },
+    textOnly: true,
+  });
+
+  const fluxo = (text, dispatch = async () => {}) =>
+    handleGuidedFlow({
+      socket: ambiente.socket,
+      chatId: GROUP,
+      senderId: DONO,
+      text,
+      commonFunctions: {},
+      sendReply: ambiente.sendReply,
+      dispatch,
+    });
+
+  await fluxo("cat:protecao");
+  await fluxo("fn:protecao:anti-link");
+
+  const chamadas = [];
+  const tratado = await fluxo("1", async (dados) => chamadas.push(dados));
+
+  assert.equal(tratado, true);
+  assert.equal(chamadas.length, 1);
+  assert.equal(chamadas[0].comando, "anti-link");
+  assert.equal(chamadas[0].input, "1");
+});
+

@@ -12,8 +12,8 @@
  *
  * @author Dev Yanik
  */
-import { accountBalance } from "./credits.js";
-import { listActiveSubscriptions } from "./subscriptions.js";
+import { listActiveVips } from "./vip.js";
+import { listActiveGroupPlans } from "./groupPlans.js";
 import { listActiveBans } from "./blacklist.js";
 import { recentEvents, topCommands, topUsers } from "./activity.js";
 import { backupStatus, databaseStatus, systemStatus } from "./dashboard.js";
@@ -23,9 +23,7 @@ import {
   isBotEnabled,
   listApiKeys,
   listAutoResponderItems,
-  readCreditsAccounts,
   readMutedMembers,
-  readPendingRecharges,
 } from "../utils/database.js";
 
 /** Formata um saldo/valor inteiro sem casas decimais. */
@@ -41,19 +39,12 @@ function inteiro(valor) {
 export function botCounts() {
   const whitelist = getPrivateWhitelist();
   const bans = listActiveBans();
-  const subscriptions = listActiveSubscriptions();
-  const credits = readCreditsAccounts() || {};
-  const pending = readPendingRecharges() || {};
+  const vips = listActiveVips();
+  const gruposVip = listActiveGroupPlans();
   const autoResponder = listAutoResponderItems();
   const blocked = getBlockedCommands();
   const apiKeys = listApiKeys();
   const muted = readMutedMembers() || {};
-
-  const contas = Object.values(credits);
-  const saldoTotal = contas.reduce(
-    (soma, conta) => soma + accountBalance(conta),
-    0,
-  );
 
   const silenciados = Object.values(muted).reduce(
     (soma, lista) => soma + (Array.isArray(lista) ? lista.length : 0),
@@ -64,10 +55,8 @@ export function botCounts() {
     ligado: isBotEnabled(),
     whitelist: whitelist.length,
     banidos: bans.length,
-    assinaturas: subscriptions.length,
-    contasCredito: contas.length,
-    saldoTotal,
-    recargasPendentes: Object.keys(pending).length,
+    vips: vips.length,
+    gruposVip: gruposVip.length,
     autoRespostas: autoResponder.length,
     comandosBloqueados: blocked.length,
     silenciados,
@@ -101,9 +90,8 @@ export function botSnapshotText({ grupos = null, grupoAtual = null } = {}) {
     `- whitelist privada: ${c.whitelist} usuário(s)`,
     `- banidos ativos (blacklist): ${c.banidos}`,
     `- silenciados: ${c.silenciados}`,
-    `- assinaturas ativas: ${c.assinaturas}`,
-    `- contas de crédito: ${c.contasCredito} (saldo somado: ${inteiro(c.saldoTotal)})`,
-    `- recargas pendentes de confirmação: ${c.recargasPendentes}`,
+    `- VIPs privados ativos: ${c.vips}`,
+    `- grupos com VIP ativo: ${c.gruposVip}`,
     `- auto-respostas registadas: ${c.autoRespostas}`,
     `- comandos bloqueados: ${c.comandosBloqueados}`,
     `- chaves de API configuradas: ${c.chavesConfiguradas} de ${c.chavesTotais}`,

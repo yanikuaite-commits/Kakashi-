@@ -27,7 +27,7 @@ import { infoLog } from "../utils/logger.js";
 /**
  * Aviso ao usuário sem passar `sendReply` por todas as camadas de download.
  *
- * Mesmo padrão do contexto de créditos: o dispatcher abre o contexto com o
+ * Mesmo padrão do aviso da fila: o dispatcher abre o contexto com o
  * `sendReply` do chat e a fila usa-o quando precisa de avisar. Fora de um
  * contexto (testes, dono) o aviso é simplesmente ignorado.
  */

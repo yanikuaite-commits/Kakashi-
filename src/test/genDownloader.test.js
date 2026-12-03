@@ -173,8 +173,8 @@ test("comando envia vídeo e apaga temporário mesmo com erro de envio", async (
   const message = { key: { remoteJid: "group@g.us" } };
   await command.handle({ socket: sock, webMessage: message, fullArgs: `${baseUrl}/source` });
   // Primeiro vem o aviso de download no molde único (com rodapé), depois o vídeo.
-  assert.match(messages[0].text, /┌─〔 ⏳ .*CARREGANDO/);
-  assert.ok(messages[0].text.endsWith("✦ Constelado por Yanik Uaite ✦"));
+  assert.match(messages[0].text, /╭━━ ༺ ⏳ .*CARREGANDO/);
+  assert.ok(messages[0].text.endsWith("༺ ✦ ᴋᴀᴋᴀsʜɪ ʙᴏᴛ • sʏsᴛᴇᴍ ᴢᴇʀᴏ ᴠ1.0.0 ✦ ༻"));
   const videoMessage = messages.find((data) => data.video);
   assert.ok(videoMessage, "o comando deve enviar o vídeo baixado");
   assert.equal(mediaRequests.at(-1), "/video?quality=720");

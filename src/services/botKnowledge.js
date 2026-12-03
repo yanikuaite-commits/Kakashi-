@@ -2,32 +2,20 @@
  * Conhecimento do bot para a IA do chat.
  *
  * Sem isto a IA respondia "não sei" (ou pior, inventava) a perguntas como "como
- * recarregar?" ou "que comando baixa do TikTok?". Aqui construímos um guia com
- * os comandos REAIS (lidos do mesmo loader que o despacho usa) e o fluxo de
- * pagamento/recarga real (lido de `tabelaPrecos.js` e do `config.js`).
+ * usar?" ou "que comando baixa do TikTok?". Aqui construímos um guia com os
+ * comandos REAIS (lidos do mesmo loader que o despacho usa) e as regras de
+ * acesso VIP.
  *
  * A construção é cacheada: o catálogo de comandos não muda durante a execução e
  * não vale a pena reimportar ~175 ficheiros a cada pergunta.
  *
  * @author Dev Yanik
  */
-import {
-  BOT_NAME,
-  DAILY_FREE_CREDITS,
-  PAYMENT_E_MOLA_NAME,
-  PAYMENT_E_MOLA_NUMBER,
-  PAYMENT_M_PESA_NAME,
-  PAYMENT_M_PESA_NUMBER,
-  PREFIX,
-} from "../config.js";
+import { BOT_NAME, PREFIX } from "../config.js";
 import { readCommandImports } from "../utils/index.js";
-import { TABELAS } from "../utils/tabelaPrecos.js";
 
 /** Tipos de comando que valem a pena anunciar à IA (owner/dev ficam de fora). */
 const TIPOS_PUBLICOS = ["member", "admin"];
-
-/** Comandos de dono que descrevem um fluxo público (entram mesmo sendo `owner`). */
-const COMANDOS_PUBLICOS_EXTRA = ["recargas-pendentes"];
 
 /**
  * Amostras de desenvolvedor: vivem na pasta `member`, mas servem para quem
@@ -67,46 +55,29 @@ export async function commandCatalogText() {
     }
   }
 
-  const extras = (imports.owner || [])
-    .filter((comando) => COMANDOS_PUBLICOS_EXTRA.includes(comando?.name))
-    .map(linhaDoComando);
-
-  if (extras.length) {
-    blocos.push(`[dono]\n${extras.join("\n")}`);
-  }
-
   return blocos.join("\n\n");
 }
 
-/** Tabela de preços formatada como linhas simples. */
-function tabelaTexto(tabela) {
-  return tabela.linhas.map((linha) => linha.join(" → ")).join("\n");
-}
-
-/** Fluxo de pagamento e recarga, com os valores reais. */
-export function paymentGuideText() {
+/** Regras de acesso VIP, sem fluxo de pagamento. */
+export function accessGuideText() {
   return [
-    "COMO RECARREGAR (pagamento):",
-    `1. Abra o painel de pagamento com ${PREFIX}pagamento (mostra os números).`,
-    `   - e-mola: ${PAYMENT_E_MOLA_NUMBER} (${PAYMENT_E_MOLA_NAME})`,
-    `   - m-pesa: ${PAYMENT_M_PESA_NUMBER} (${PAYMENT_M_PESA_NAME})`,
-    "2. Faz a transferência do valor do pacote ou plano.",
-    "3. Reencaminha o SMS do comprovativo para o chat do bot.",
-    "4. O dono confirma o pagamento e os créditos entram na conta.",
+    "COMO FUNCIONA O ACESSO:",
+    "- O bot NÃO usa créditos. O acesso é por VIP/dias.",
+    "- VIP privado: vale só na conversa privada do usuário com o bot.",
+    "- VIP de grupo: o dono ativa o grupo por dias; todos os membros usam nesse grupo.",
+    "- O VIP privado NUNCA autoriza grupos; o VIP de grupo NUNCA autoriza o privado.",
+    "- O dono do bot tem acesso total em qualquer chat.",
+    "- A ativação é manual: o dono define os dias.",
+    "- Sem VIP, o usuário só tem menu, ajuda, conta e tabela.",
     "",
-    `PACOTES DE CRÉDITOS (${PREFIX}tabela-creditos):`,
-    tabelaTexto(TABELAS.creditos),
-    "",
-    `PLANOS POR DIAS (${PREFIX}tabela-dias): paga uma vez e recebe créditos extra TODOS os dias até acabar.`,
-    tabelaTexto(TABELAS.dias),
-    "",
-    `Cada usuário recebe ${DAILY_FREE_CREDITS} créditos grátis por dia.`,
-    `Saldo e plano: ${PREFIX}conta. Sem créditos? Recarregue ou espere pelo reset diário.`,
+    `Estado do VIP: ${PREFIX}conta.`,
+    `Tabela principal: ${PREFIX}tabela.`,
+    `Para ativar um grupo, o dono usa ${PREFIX}ativar-grupo 30 dentro do grupo.`,
   ].join("\n");
 }
 
 /**
- * Bloco completo de conhecimento (catálogo + pagamento), em cache.
+ * Bloco completo de conhecimento (catálogo + acesso VIP), em cache.
  *
  * A cache guarda a PROMESSA, não o resultado: duas perguntas simultâneas no
  * arranque não podem importar os ~175 ficheiros de comando duas vezes.
@@ -132,12 +103,12 @@ async function construirConhecimento() {
     `SOBRE O ${BOT_NAME.toUpperCase()}:`,
     `- bot de WhatsApp com prefixo "${PREFIX}" (nos grupos pode haver prefixo próprio).`,
     `- ${PREFIX}menu abre o menu; ${PREFIX}help mostra os comandos; ${PREFIX}suporte é o suporte técnico.`,
-    "- funções de membro gastam créditos; o dono do bot não gasta.",
+    "- funções de membro exigem VIP privado ou VIP do grupo; o dono do bot tem acesso total.",
     "",
     "COMANDOS DISPONÍVEIS (nome: o que faz):",
     catalogo,
     "",
-    paymentGuideText(),
+    accessGuideText(),
   ].join("\n");
 }
 

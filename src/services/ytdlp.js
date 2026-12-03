@@ -6,7 +6,7 @@
  *   terceiras; o yt-dlp roda dentro do próprio container e cobre YouTube,
  *   TikTok, Instagram, Facebook, X, Pinterest e mais de 1000 sites;
  * - o yt-dlp devolve a duração real da mídia, o que deixa o custo de
- *   créditos preciso (mídia longa gasta mais).
+ *   custo de mídia (mídia longa gasta mais).
  *
  * Quando o binário não existe (Termux, ambiente de testes, etc.) os serviços
  * que usam este módulo caem no fallback da API GenDownload.

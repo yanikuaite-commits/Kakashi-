@@ -1,79 +1,30 @@
 /**
- * Tabelas de preços do bot.
- *
- * Duas tabelas, ambas mostradas pelo comando `tabela` através de uma lista
- * interativa (1 = planos por dias, 2 = pacotes de créditos):
- *
- * - `dias`: planos de acesso pagos em meticais (MT).
- * - `creditos`: pacotes de créditos pagos em meticais (MT).
+ * Tabela principal de planos (sem valores definidos).
  *
  * Este módulo é só dados e formatação: não fala com o WhatsApp nem com o
  * Baileys, para poder ser testado isoladamente. O envio fica em
  * `src/utils/richTable.js`.
  */
 
-/**
- * Tabela 1 — planos de assinatura por dias.
- *
- * Cada plano paga um valor único e, em troca, soma `bonus` créditos POR DIA ao
- * bônus gratuito (`DAILY_FREE_CREDITS`) durante `dias` dias. Um plano de 7 dias
- * com `bonus: 40` rende 30 + 40 = 70 créditos por dia, todos os dias, até
- * completar os 7 dias.
- */
 const DIAS = {
   id: "dias",
-  titulo: "Tabela de planos (dias)",
-  cabecalho: ["Dias", "Preço", "Créditos/dia"],
-  linhas: [
-    ["7 dias", "20 MT", "+40 créditos"],
-    ["14 dias", "45 MT", "+60 créditos"],
-    ["20 dias", "60 MT", "+100 créditos"],
-    ["30 dias", "90 MT", "+150 créditos"],
-    ["60 dias", "140 MT", "+300 créditos"],
-  ],
-  valores: [
-    { dias: 7, mt: 20, bonus: 40 },
-    { dias: 14, mt: 45, bonus: 60 },
-    { dias: 20, mt: 60, bonus: 100 },
-    { dias: 30, mt: 90, bonus: 150 },
-    { dias: 60, mt: 140, bonus: 300 },
-  ],
-  comando: "tabela-dias",
-  resumo: "7, 14, 20, 30 e 60 dias",
+  titulo: "Tabela de planos",
+  cabecalho: ["Dias", "Preço"],
+  linhas: [],
+  valores: [],
+  comando: "tabela",
+  resumo: "",
 };
 
-/** Tabela 2 — pacotes de créditos. */
-const CREDITOS = {
-  id: "creditos",
-  titulo: "Tabela de créditos",
-  cabecalho: ["Preço", "Créditos"],
-  linhas: [
-    ["5 MT", "15 créditos"],
-    ["10 MT", "30 créditos"],
-    ["20 MT", "65 créditos"],
-    ["30 MT", "85 créditos"],
-    ["50 MT", "120 créditos"],
-  ],
-  valores: [
-    { mt: 5, creditos: 15 },
-    { mt: 10, creditos: 30 },
-    { mt: 20, creditos: 65 },
-    { mt: 30, creditos: 85 },
-    { mt: 50, creditos: 120 },
-  ],
-  comando: "tabela-creditos",
-  resumo: "5, 10, 20, 30 e 50 MT",
-};
+export const TABELAS = { dias: DIAS };
 
-export const TABELAS = { dias: DIAS, creditos: CREDITOS };
-
-/** Ids na ordem em que a lista interativa os apresenta (1 = dias, 2 = créditos). */
-export const TABELA_IDS = ["dias", "creditos"];
+/** Ids na ordem em que a lista interativa os apresenta. */
+export const TABELA_IDS = ["dias"];
 
 /**
  * Tabela pelo id.
  *
- * @param {string} id "dias" | "creditos"
+ * @param {string} id "dias"
  * @returns {{id: string, titulo: string, cabecalho: string[], linhas: string[][], comando: string, resumo: string}|null}
  */
 export function getTabela(id) {
@@ -99,7 +50,7 @@ export function tabelaOpcoes() {
 }
 
 /**
- * Converte "1", "2", "dias" ou "creditos" no id da tabela.
+ * Converte "1", "dias" ou "vip" no id da tabela.
  *
  * @param {string} valor
  * @returns {string|null}

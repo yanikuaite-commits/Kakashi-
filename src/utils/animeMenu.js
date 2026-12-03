@@ -39,17 +39,11 @@
  * @author Dev Yanik
  */
 import fs from "node:fs";
-import { ANIME_DOCUMENT_LIMIT_MB, ANIME_EPISODE_CREDITS, ANIME_MAX_DOWNLOAD_BYTES, ANIME_MAX_HEIGHT, ANIME_PT_DUB_PROVIDERS, MAIN_MENU_CHANNEL_URL, OWNER_LID } from "../config.js";
+import { ANIME_DOCUMENT_LIMIT_MB, ANIME_MAX_DOWNLOAD_BYTES, ANIME_MAX_HEIGHT, ANIME_PT_DUB_PROVIDERS, MAIN_MENU_CHANNEL_URL, OWNER_LID } from "../config.js";
 import { getAnimeInfo, getAnimeSeasons, getEpisodeSources, getSeasonEpisodes, searchAnimeCandidates } from "../services/anime.js";
 import { downloadWithYtDlp, isYtDlpAvailable } from "../services/ytdlp.js";
 import { withDownloadSlot } from "../services/downloadQueue.js";
-import {
-  chargeCredits,
-  creditsExhaustedMessage,
-  hasSufficientCredits,
-  refundCredits,
-  withCreditsContext,
-} from "../services/credits.js";
+import { accessDeniedMessage, resolveAccess } from "../services/access.js";
 import { mediaUploadFromFile } from "./mediaSend.js";
 import { prepareImageForWhatsApp, withPreparedVideo } from "../services/mediaPrepare.js";
 import { footerAtual, mediaCaption } from "./formatMessage.js";
@@ -1073,26 +1067,19 @@ async function downloadAndSend({ socket, session, sourceIndex, sendVideoFromFile
   const animeTitulo = session.anime?.title || "Anime";
   const alturaMaxima = ANIME_MAX_HEIGHT;
 
-  // Cada episódio baixado custa ANIME_EPISODE_CREDITS. A verificação é feita
-  // ANTES de arrancar o download: o dono do bot não gasta e um episódio não
-  // começa sem saldo para o pagar.
-  const contaId = session.ownerId;
-  const cobrar = contaId && contaId !== OWNER_LID;
+  // O acesso é revalidado no momento do download: o menu pode ter sido aberto
+  // antes de o VIP expirar. Num grupo vale o plano do grupo; no privado, o VIP.
+  const access = resolveAccess({
+    chatId: session.chatId,
+    userId: session.ownerId,
+    isGroup: String(session.chatId).endsWith("@g.us"),
+    isOwner: session.ownerId === OWNER_LID,
+  });
 
-  if (cobrar) {
-    const saldo = hasSufficientCredits(contaId, ANIME_EPISODE_CREDITS);
-
-    if (!saldo.ok) {
-      dropSession(session);
-      await session.sendReply(
-        creditsExhaustedMessage({
-          commandName: "anime",
-          cost: ANIME_EPISODE_CREDITS,
-          account: saldo.account,
-        }),
-      ).catch(() => {});
-      return true;
-    }
+  if (!access.allowed) {
+    dropSession(session);
+    await session.sendReply(accessDeniedMessage({ access })).catch(() => {});
+    return true;
   }
 
   dropSession(session);
@@ -1106,45 +1093,22 @@ async function downloadAndSend({ socket, session, sourceIndex, sendVideoFromFile
   }
 
   let result;
-  let pago = 0;
 
   try {
-    if (cobrar) {
-      const charge = chargeCredits(contaId, ANIME_EPISODE_CREDITS, {
-        reason: "anime:episodio",
-        countUsage: true,
-      });
-
-      if (!charge.ok) {
-        await session.sendReply(
-          creditsExhaustedMessage({
-            commandName: "anime",
-            cost: ANIME_EPISODE_CREDITS,
-            account: charge.account,
-          }),
-        ).catch(() => {});
-        return true;
-      }
-
-      pago = charge.charged;
-    }
-
-    result = await withCreditsContext(session.ownerId, () =>
-      withDownloadSlot(
-        () =>
-          downloadWithYtDlp(source.url, {
-            // O master HLS serve todos os degraus pelo MESMO URL e traz o áudio
-            // numa rendition separada, por isso a qualidade escolhida no menu
-            // viaja como altura (`source.height`) e o yt-dlp escolhe o degrau e
-            // junta o áudio. Sem altura explícita (fonte que não a publica)
-            // mantém-se o teto `ANIME_MAX_HEIGHT`; um MP4 direto já É o degrau
-            // escolhido, pelo que não leva filtro.
-            height: source.height || (source.isM3U8 ? alturaMaxima : "best"),
-            maxBytes: ANIME_MAX_DOWNLOAD_BYTES,
-            extraArgs: animeDownloadArgs(),
-          }),
-        { priority: session.ownerId === OWNER_LID },
-      ),
+    result = await withDownloadSlot(
+      () =>
+        downloadWithYtDlp(source.url, {
+          // O master HLS serve todos os degraus pelo MESMO URL e traz o áudio
+          // numa rendition separada, por isso a qualidade escolhida no menu
+          // viaja como altura (`source.height`) e o yt-dlp escolhe o degrau e
+          // junta o áudio. Sem altura explícita (fonte que não a publica)
+          // mantém-se o teto `ANIME_MAX_HEIGHT`; um MP4 direto já É o degrau
+          // escolhido, pelo que não leva filtro.
+          height: source.height || (source.isM3U8 ? alturaMaxima : "best"),
+          maxBytes: ANIME_MAX_DOWNLOAD_BYTES,
+          extraArgs: animeDownloadArgs(),
+        }),
+      { priority: session.ownerId === OWNER_LID },
     );
 
     const tamanhoMB = result.fileSize / (1024 * 1024);
@@ -1194,12 +1158,6 @@ async function downloadAndSend({ socket, session, sourceIndex, sendVideoFromFile
     }
   } catch (error) {
     errorLog(`[anime] falha no download: ${error.message}`);
-
-    // Não se cobra um episódio que não foi entregue.
-    if (pago > 0) {
-      refundCredits(contaId, pago);
-      pago = 0;
-    }
 
     await session.sendReply(`❌ Não consegui baixar o episódio: ${error.message}`).catch(
       () => {},

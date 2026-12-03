@@ -130,7 +130,7 @@ describeMongo("MongoDB: espelho do estado", () => {
   it("envia para o Mongo o estado que só existe no disco", async () => {
     // Estado local sem correspondência no Mongo (primeira execução).
     fs.writeFileSync(
-      path.resolve(tmpDir, "credits.json"),
+      path.resolve(tmpDir, "vip.json"),
       JSON.stringify({ "utilizador@lid": { credits: 7 } }),
       "utf8",
     );

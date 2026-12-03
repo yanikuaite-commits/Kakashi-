@@ -4,7 +4,7 @@
  *
  * A IA pode responder em texto ou pedir a execução de um comando. A execução é
  * re-despachada pelo `dynamicCommand` sobre uma mensagem sintética: permissões,
- * anti-flood, créditos e erros continuam a valer exatamente como num comando
+ * anti-flood e erros continuam a valer exatamente como num comando
  * escrito à mão. A IA nunca escreve no estado do bot — só pede.
  *
  * @author Dev Yanik

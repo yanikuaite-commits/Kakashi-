@@ -199,7 +199,7 @@ export async function sendRichTable({
 }
 
 /**
- * Envia uma tabela de preços pelo id ("dias" ou "creditos").
+ * Envia a tabela principal de planos pelo id ("dias").
  *
  * Tenta a tabela nativa e, se o relay falhar, envia o mesmo conteúdo como texto
  * alinhado (`formatTabelaTexto`), para a informação nunca se perder.

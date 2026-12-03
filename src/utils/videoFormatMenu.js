@@ -30,7 +30,6 @@ import {
 } from "./interactive.js";
 import { footerAtual, downloadMessage, mediaCaption } from "./formatMessage.js";
 import { errorLog, infoLog } from "./logger.js";
-import { withCreditsContext } from "../services/credits.js";
 import { downloadYouTubeVideo } from "../services/downloader.js";
 import { sendMediaByRule } from "./sendMedia.js";
 
@@ -354,10 +353,7 @@ export async function handleVideoFormatReply({
 
   let result;
   try {
-    // Mantém o utilizador no contexto para cobrar a mídia longa.
-    result = await withCreditsContext(jid, () =>
-      download(pending.source, choice.height),
-    );
+    result = await download(pending.source, choice.height);
 
     // Legenda com os metadados do yt-dlp (título, canal, seguidores, duração).
     const caption = mediaCaption({
