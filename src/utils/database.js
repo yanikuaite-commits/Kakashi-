@@ -1050,13 +1050,13 @@ export function removeAutoResponderItemByKey(key) {
  */
 export const API_KEYS = {
   github_token: {
-    label: "GitHub (backup)",
+    label: "GitHub (reservado)",
     env: "GITHUB_TOKEN",
     fallback: GITHUB_TOKEN,
     // Token clássico `ghp_`/`github_pat_`: 40+ caracteres. O mínimo de 20 só
     // recusa o que é manifestamente curto demais para ser um token.
     minLength: 20,
-    hint: "usado pelo .backup para enviar o arquivo ao repositório privado",
+    hint: "sem uso no backup local; reservado para integrações futuras",
     where: "https://github.com/settings/tokens",
   },
   spider_api_token: {
@@ -1185,7 +1185,7 @@ export function getSpiderApiToken() {
 }
 
 /**
- * Token do GitHub para o backup remoto.
+ * Token do GitHub (reservado; o backup é local).
  *
  * Mesmo padrão do token da Spider: o valor definido pelo `.set-github-token`
  * (guardado em `database/config.json`, que não é versionado) tem prioridade, e
@@ -1237,11 +1237,10 @@ export function saveRateLimits(limits) {
 }
 
 /**
- * Estado do backup automático (quando foi o último, e como correu).
+ * Estado do último backup manual (quando foi, e como correu).
  *
- * Fica em disco para o agendador saber se o intervalo já passou quando o bot
- * reinicia. Sem isto, cada restart disparava um backup imediato: num host que
- * reinicia a cada deploy isso seria um commit por deploy.
+ * Alimenta o painel do dono. Não existe agendador: o backup só corre quando o
+ * dono usa `.backup`.
  */
 export function readBackupState() {
   return readJSON(BACKUP_STATE_FILE, {});

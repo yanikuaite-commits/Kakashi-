@@ -1,11 +1,10 @@
 import { PREFIX } from "../../config.js";
 import { createBackup, destinationLabel } from "../../services/backup.js";
-import { flushRemoteState } from "../../utils/database.js";
-import { syncSession } from "../../services/sessionStore.js";
+import { saveBackupState } from "../../utils/database.js";
 
 export default {
   name: "backup",
-  description: "Salva os dados do bot no Turso (ou no GitHub, conforme BACKUP_TARGET).",
+  description: "Salva os dados do bot na pasta local backups/.",
   commands: ["backup"],
   usage: `${PREFIX}backup [sessao]`,
   handle: async ({ args, sendWaitReply, sendSuccessReply }) => {
@@ -20,18 +19,14 @@ export default {
     );
 
     try {
-      // "Guardar agora": sem isto, uma alteração feita há segundos ainda podia
-      // estar na fila (o espelho agrupa escritas) e o backup não a incluía.
-      // A sessão também é empurrada para o remoto quando pedida, para o backup
-      // e o espelho não ficarem desencontrados.
-      await flushRemoteState();
-
-      if (includeAuth) {
-        await syncSession();
-      }
-
       const result = await createBackup({ includeAuth });
       const destino = destinationLabel(result);
+      saveBackupState({
+        lastBackupAt: new Date().toISOString(),
+        lastBackupOk: true,
+        lastBackupError: "",
+        lastDestination: result.destination || result.archivePath || "",
+      });
       const poda = result.pruned
         ? `\n🗑️ ${result.pruned} backup(s) antigo(s) apagado(s) pela retenção.`
         : "";
@@ -41,9 +36,21 @@ export default {
 
       await sendSuccessReply(`Backup salvo ${destino}.${poda}${sessao}`);
     } catch (error) {
-      // O envio remoto pode falhar (token inválido, repositório público) sem
-      // que o arquivo local se perca: sem esta nota o dono pensava que não
-      // tinha backup nenhum.
+      try {
+        saveBackupState({
+          lastBackupAt: new Date().toISOString(),
+          lastBackupOk: false,
+          lastBackupError: String(error.message || error).slice(0, 200),
+          lastDestination: error.archivePath || "",
+        });
+      } catch {
+        // O painel é secundário: uma falha ao gravar o estado não pode esconder
+        // o erro real do backup.
+      }
+
+      // A gravação local pode falhar depois de o arquivo temporário existir
+      // (disco cheio, permissão). Sem esta nota o dono pensava que não tinha
+      // backup nenhum.
       if (error.archivePath) {
         throw new Error(
           `${error.message} O backup local ficou em ${error.archivePath}.`,

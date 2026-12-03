@@ -73,7 +73,6 @@
  */
 import { connect } from "./connection.js";
 import { load } from "./loader.js";
-import { startBackupScheduler } from "./services/backup.js";
 import { startSystemSampler } from "./services/dashboard.js";
 import { close } from "./services/remoteStore.js";
 import { startSessionSync, syncSession } from "./services/sessionStore.js";
@@ -166,7 +165,6 @@ async function startBot() {
     const socket = await connect();
 
     load(socket);
-    startBackupScheduler();
     startSystemSampler();
     // A sessão é espelhada depois de o socket existir: o Baileys já reescreveu
     // os ficheiros com o estado mais recente, e assim o que fica guardado é o

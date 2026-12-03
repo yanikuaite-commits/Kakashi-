@@ -36,12 +36,18 @@ export const STICKER_PACK_PUBLISHER =
 // LID do bot (no caso, o que você rodará o bot).
 // Para obter o LID do bot, use o comando <prefixo>lid respondendo em cima de uma mensagem do número do bot
 // Troque o <prefixo> pelo prefixo do bot (ex: /lid).
-export const BOT_LID = "12345678901234567890@lid";
+// Pode ser definido pela variável de ambiente BOT_LID.
+export const BOT_LID = String(
+  process.env.BOT_LID || "12345678901234567890@lid",
+).trim();
 
 // LID do dono do bot (no caso, o seu!).
 // Para obter o LID do dono do bot, use o comando <prefixo>meu-lid
 // Troque o <prefixo> pelo prefixo do bot (ex: /meu-lid).
-export const OWNER_LID = "275381038891241@lid";
+// Pode ser definido pela variável de ambiente OWNER_LID, sem editar o código.
+export const OWNER_LID = String(
+  process.env.OWNER_LID || "99107259551915@lid",
+).trim();
 
 // ==========================================================================
 // DONO NO PRIVADO
@@ -53,9 +59,12 @@ export const OWNER_PRIVATE_ALL = true;
 
 // Em chat privado não existe "participant", então o bot reconhece o dono pelo
 // OWNER_LID na conversa (forma LID e forma alternativa que o Baileys publica).
-// Se você não for reconhecido, coloque aqui os seus números com DDI, ex:
-// ["258840000000"].
-export const OWNER_PRIVATE_JIDS = [];
+// Se você não for reconhecido, defina OWNER_PRIVATE_JIDS no ambiente com os seus
+// números com DDI, separados por vírgula. Ex.: OWNER_PRIVATE_JIDS=258840000000
+export const OWNER_PRIVATE_JIDS = String(process.env.OWNER_PRIVATE_JIDS || "")
+  .split(",")
+  .map((jid) => jid.trim())
+  .filter(Boolean);
 
 // Diretório dos comandos
 export const COMMANDS_DIR = path.join(__dirname, "commands");
@@ -247,65 +256,26 @@ export const GEMINI_IMAGE_TIMEOUT_MS = 60 * 1000;
 // Limite de upload do free tier: 25 MB.
 export const GROQ_TRANSCRIPTION_MODEL = "whisper-large-v3-turbo";
 export const GROQ_TRANSCRIPTION_LANGUAGE = "pt";
-// Token do GitHub para o backup remoto. Lê do AMBIENTE e não tem valor fixo
-// aqui de propósito: o repositório é público e o GitHub revoga sozinho qualquer
-// token que encontre num ficheiro versionado (foi o que aconteceu ao valor que
-// aqui estava, o que fazia o `.backup` responder HTTP 401). Defina
-// `GITHUB_TOKEN` nos segredos do host — ou use `.set-github-token` no WhatsApp,
-// que guarda o valor em `database/config.json` (não versionado).
+// Token do GitHub. O backup do bot é local, por isso esta chave já não é
+// usada pelo `.backup`; fica disponível para integrações futuras. Lê do
+// AMBIENTE e não tem valor fixo aqui de propósito: o repositório é público e o
+// GitHub revoga sozinho qualquer token que encontre num ficheiro versionado.
+// Também pode ser definida pelo WhatsApp com `.set-github-token`.
 export const GITHUB_TOKEN = process.env.GITHUB_TOKEN || "";
-// Repositório de destino do backup. Configurável por ambiente para poder
-// apontar para um repositório PRIVADO: o arquivo leva o `.env` e os dados dos
-// clientes, e num repositório público ficariam à vista de qualquer pessoa.
-// O destino por padrão é um repositório só para os backups, separado do código:
-// assim o histórico do projeto não guarda, para sempre, cada versão do arquivo.
-export const GITHUB_REPOSITORY =
-  process.env.GITHUB_REPOSITORY || "yanikuaite-commits/Servidor-";
-export const GITHUB_BRANCH = process.env.GITHUB_BRANCH || "main";
-export const GITHUB_BACKUP_PATH = "backups/kakashi-database.tar.gz";
-// Intervalo do backup automático, em horas. 0 (ou inválido) desliga o
-// agendamento e o backup volta a ser só por `.backup`.
-//
-// Uma hora é o padrão: com o destino no Turso cada backup é uma linha, não um
-// commit, por isso a frequência não enche histórico nenhum. A retenção
-// (`BACKUP_RETENTION`) é que limita o crescimento.
-export const BACKUP_INTERVAL_HOURS = Number(
-  process.env.BACKUP_INTERVAL_HOURS ?? 1,
+// Pasta local onde o `.backup` grava os arquivos, ao lado do bot. O padrão é
+// `backups/` na raiz do projeto; `BACKUP_DIR` permite apontar para um volume.
+export const BACKUP_DIR = path.resolve(
+  __dirname,
+  "..",
+  process.env.BACKUP_DIR || "backups",
 );
-// Onde os backups são guardados.
-//
-// `turso` (padrão) guarda cada backup como uma linha na base — barato e sem
-// depender do GitHub. `github` mantém o comportamento antigo (um commit por
-// backup num repositório privado).
-//
-// Nota honesta: com o destino no Turso, o backup vive na MESMA base que os
-// dados. Isso serve para desfazer uma eliminação acidental (há versões
-// anteriores no histórico), mas NÃO protege de perder a base: se a base
-// desaparecer, o original e a cópia desaparecem juntos. Para uma cópia
-// independente, use `github` (ou os dois, alternando).
-export const BACKUP_TARGET = (
-  process.env.BACKUP_TARGET || "turso"
-).toLowerCase();
-// Quantos backups manter no Turso. Cada backup é uma linha com o arquivo
-// comprimido (~200 KB com sessão, ~2 KB só com dados), portanto 24 ocupam
-// alguns megabytes no máximo. Os mais antigos são apagados depois de cada
-// backup novo, para a tabela não crescer sem fim.
+// Quantos backups locais manter. Cada arquivo é um `.tar.gz` (~200 KB com
+// sessão, ~2 KB só com dados), portanto 24 ocupam alguns megabytes no máximo.
+// Os mais antigos são apagados depois de cada backup novo.
 export const BACKUP_RETENTION = Math.max(
   1,
   Number(process.env.BACKUP_RETENTION || 24),
 );
-// Incluir a sessão do WhatsApp nos backups automáticos.
-//
-// Desligado por padrão: a sessão são as chaves privadas do número, e um backup
-// desatendido que as levasse ficaria guardado sem ninguém dar por isso. O
-// arquivo de backup é um ponto-no-tempo que pode ser restaurado por engano.
-//
-// A sessão é guardada à parte, no espelho contínuo (`SESSION_SYNC_*`), que é o
-// que a faz sobreviver aos deploys. Ligar isto acrescenta-a também ao histórico
-// de backups, para um restauro de catástrofe ser auto-suficiente.
-export const BACKUP_INCLUDE_SESSION =
-  String(process.env.BACKUP_INCLUDE_SESSION || "false").toLowerCase() ===
-  "true";
 // A sessão do Baileys vive em milhares de ficheiros pequenos que o WhatsApp
 // reescreve constantemente. Espelhá-la a cada escrita martelaria o Turso, por
 // isso é guardada por intervalo (e no encerramento, onde não se perde nada).

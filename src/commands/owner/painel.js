@@ -7,7 +7,7 @@
  *   .painel graficos        → RAM 24h, top comandos, atividade por hora
  *   .painel whitelist       → lista e gestão da whitelist privada
  *   .painel blacklist       → lista de banidos (e como banir/desbanir)
- *   .painel backup          → estado do backup e agendamento
+ *   .painel backup          → estado do último backup manual
  *   .painel logs            → últimas ações, erros e acessos negados
  *   .painel usuarios        → quem usa o bot, quantas vezes
  *   .painel banco           → ficheiros do banco de dados e integridade
@@ -249,13 +249,13 @@ function abaBackup() {
       `🎯 Destino: ${backup.destino || "não configurado"}`,
       `📦 Arquivos locais: ${backup.arquivosLocais}`,
       "",
-      "⏰ O backup automático corre a cada 2 horas e nunca inclui a sessão do WhatsApp.",
+      "⏰ O backup é manual: use .backup quando quiser. A sessão do WhatsApp só entra com .backup sessao.",
       "",
       "Ações:",
       `${PREFIX}backup — cria agora (sem sessão)`,
       `${PREFIX}backup sessao — inclui a sessão do WhatsApp`,
       `${PREFIX}delete-backup — apaga os backups locais`,
-      `${PREFIX}restore — restaura a partir do GitHub`,
+      `${PREFIX}restore — restaura o backup local mais recente`,
     ],
   });
 }

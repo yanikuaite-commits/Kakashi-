@@ -41,7 +41,7 @@ function listarChaves() {
     "",
     "*Como configurar*",
     `${PREFIX}set-spider-api-token <chave> — Spider X (downloads e IA)`,
-    `${PREFIX}set-github-token <chave> — backup remoto`,
+    `${PREFIX}set-github-token <chave> — reservado (o backup é local)`,
     `${PREFIX}set-groq-api-token <chave> — IA, transcrição e suporte`,
     `${PREFIX}set-gemini-api-token <chave> — geração de imagem`,
     `${PREFIX}set-linker-api-token <chave> — gerar-link`,

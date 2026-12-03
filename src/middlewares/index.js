@@ -109,6 +109,19 @@ export function isLink(text) {
   });
 }
 
+const jidDigits = (jid) =>
+  String(jid || "").split(":")[0].replace(/\D/g, "");
+
+/**
+ * O LID do dono pode chegar com sufixo de aparelho (`:12@lid`) ou noutra
+ * forma que o Baileys publica. Comparar só os dígitos evita perder o dono
+ * quando o LID muda de forma, mas mantém a comparação restrita ao número.
+ */
+function isOwnerLid(jid) {
+  const digits = jidDigits(jid);
+  return Boolean(digits) && digits === jidDigits(OWNER_LID);
+}
+
 export async function isAdmin({ remoteJid, userLid, socket }) {
   const { participants, owner } = await socket.groupMetadata(remoteJid);
 
@@ -117,34 +130,27 @@ export async function isAdmin({ remoteJid, userLid, socket }) {
   );
 
   if (!participant) {
-    return userLid === OWNER_LID;
+    return isOwnerLid(userLid);
   }
 
   const isOwner = userLid === owner || participant.admin === "superadmin";
 
   const isAdmin = participant.admin === "admin";
 
-  return isOwner || isAdmin;
+  return isOwner || isAdmin || isOwnerLid(userLid);
 }
 
 export function isBotOwner({ userLid }) {
-  return userLid === OWNER_LID;
+  return isOwnerLid(userLid);
 }
 
-const jidDigits = (jid) => String(jid || "").replace(/\D/g, "");
-
 function isOwnerJid(jid) {
-  const digits = jidDigits(jid);
-
-  if (!digits) {
-    return false;
-  }
-
-  if (jid === OWNER_LID || digits === jidDigits(OWNER_LID)) {
+  if (isOwnerLid(jid)) {
     return true;
   }
 
-  return OWNER_PRIVATE_JIDS.some((entry) => jidDigits(entry) === digits);
+  const digits = jidDigits(jid);
+  return Boolean(digits) && OWNER_PRIVATE_JIDS.some((entry) => jidDigits(entry) === digits);
 }
 
 /**
@@ -179,7 +185,7 @@ export function isOwnerInPrivateChat(webMessage) {
 }
 
 export async function checkPermission({ type, socket, userLid, remoteJid }) {
-  if (type === "owner" && userLid === OWNER_LID) {
+  if (type === "owner" && isOwnerLid(userLid)) {
     return true;
   }
 
@@ -200,7 +206,7 @@ export async function checkPermission({ type, socket, userLid, remoteJid }) {
       return false;
     }
 
-    const isBotOwner = userLid === OWNER_LID;
+    const isOwnerUser = isOwnerLid(userLid);
 
     const isOwner = userLid === owner || participant.admin === "superadmin";
 
@@ -215,11 +221,11 @@ export async function checkPermission({ type, socket, userLid, remoteJid }) {
     );
 
     if (type === "admin") {
-      return isOwner || isAdmin || isBotOwner;
+      return isOwner || isAdmin || isOwnerUser;
     }
 
     if (type === "owner") {
-      if (isBotOwner) {
+      if (isOwnerUser) {
         return true;
       }
 

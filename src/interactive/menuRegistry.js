@@ -511,7 +511,7 @@ export const FUNCTIONS = [
     ["bot-status", "Estado do bot", "Mostra se o bot está ligado."],
     ["backup", "Backup", "Cria um backup dos dados (a sessão só com .backup sessao)."],
     ["restore", "Restaurar", "Restaura os dados do GitHub (a sessão só com .restore sessao)."],
-    ["delete-backup", "Apagar backup", "Apaga o arquivo de backup do GitHub."],
+    ["delete-backup", "Apagar backup", "Apaga os backups locais."],
     ["get-group-id", "ID do grupo", "Mostra o ID do chat atual."],
     ["blocked-commands", "Comandos bloqueados", "Lista os comandos bloqueados."],
   ].map(([comando, titulo, descricao]) =>
@@ -748,7 +748,7 @@ export const FUNCTIONS = [
   ...[
     ["banir", "Banir do bot", "Envie: lid [1h|1d|7d|30d] [motivo]."],
     ["set-prefix", "Mudar prefixo", "Envie o novo símbolo de prefixo."],
-    ["set-github-token", "Chave do GitHub", "Envie a chave do backup (ou 'remover')."],
+    ["set-github-token", "Chave do GitHub", "Envie a chave reservada (ou 'remover')."],
     ["set-spider-api-token", "Chave do Spider X", "Envie a chave da API do Spider (ou 'remover')."],
     ["set-groq-api-token", "Chave da Groq", "Envie a chave da IA, transcrição e suporte."],
     ["set-gemini-api-token", "Chave do Gemini", "Envie a chave da geração de imagem."],

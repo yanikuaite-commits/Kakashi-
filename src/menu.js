@@ -140,7 +140,7 @@ export const MENU_CATEGORIES = [
       ["on"], ["off"], ["exec <comando>"],
       ["backup", "dados (a sessão só com backup sessao)"],
       ["restore", "dados (a sessão só com restore sessao)"],
-      ["delete-backup", "apaga o backup do GitHub"], ["get-group-id"],
+      ["delete-backup", "apaga os backups locais"], ["get-group-id"],
       ["ativar-grupo <dias>", "ativar o VIP do grupo (dentro do grupo)"],
       ["grupos-ativos", "listar grupos VIP ativos"],
       ["vip-ativar <dias> @usuario", "ativar VIP privado"],

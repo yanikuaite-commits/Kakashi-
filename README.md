@@ -178,39 +178,36 @@ WhatsApp, que devem sobreviver a um deploy), mas a `mongodb_uri` é **removida
 antes de sair**: a password da base de dados nunca é gravada dentro dela
 própria, para que um acesso de leitura à base não se torne acesso total.
 
-#### Backups no Turso (com histórico)
+#### Backups locais
 
-Com o Turso configurado, os backups passam a viver na mesma base, na tabela
-`kakashi_backups` — **uma linha por backup**, não um commit. Isso traz três
-coisas que o envio para o GitHub não dava:
+O `.backup` grava um arquivo `.tar.gz` em `backups/`, na própria máquina onde o
+bot está. Não envia nada para o Turso nem para o GitHub: o backup é local e
+manual.
 
-- **histórico**: cada backup fica guardado, e a retenção apaga os mais antigos
-  (`BACKUP_RETENTION`, 24 por padrão);
-- **restauro por id**: `.restore` recupera o último (ou um escolhido);
-- **custo baixo**: uma linha, não um commit no histórico do repositório.
-
-Por isso o intervalo padrão é **1 hora** (`BACKUP_INTERVAL_HOURS=1`) e o destino
-padrão é o Turso (`BACKUP_TARGET=turso`).
-
-> ⚠️ **Nota honesta:** um backup no Turso vive na MESMA base que os dados. Isso
-> serve para desfazer uma eliminação acidental, mas **não protege de perder a
-> base**: se o Turso desaparecer, o original e a cópia vão juntos. Para uma cópia
-> independente, use `BACKUP_TARGET=github` (envia para um repositório privado)
-> ou os dois em instalações diferentes.
+- **histórico local**: cada backup fica em `backups/` e a retenção apaga os mais
+  antigos (`BACKUP_RETENTION`, 24 por padrão);
+- **restauro por id**: `.restore` recupera o mais recente, `.restore <id>` um
+  escolhido e `.restore listar` mostra os disponíveis;
+- **sem rede**: o backup não depende de token, repositório ou base externa.
 
 | Comando | O que faz |
 | --- | --- |
-| `.backup` | Cria um backup agora e força a gravação do que estava na fila |
+| `.backup` | Cria um backup local agora |
 | `.backup sessao` | O mesmo, incluindo a sessão do WhatsApp |
-| `.restore` | Restaura o backup mais recente |
-| `.restore sessao` | O mesmo, substituindo a sessão |
-| `.delete-backup` | Apaga o **histórico de backups** do Turso |
-| `.delete-backup github` | Apaga o backup do GitHub |
-| `.apagar-dados confirmar` | Apaga os **dados** (Turso **e** disco) |
-| `.apagar-dados confirmar sessao` | O mesmo, apagando também a sessão |
+| `.restore` | Restaura o backup local mais recente |
+| `.restore <id>` | Restaura um backup local específico |
+| `.restore listar` | Lista os backups locais |
+| `.restore sessao` | Restaura incluindo a sessão |
+| `.delete-backup` | Apaga todos os backups locais |
+| `.delete-backup <id>` | Apaga um backup local específico |
+| `.apagar-dados confirmar` | Apaga os dados do bot (Turso/Mongo e disco) |
 
-⚠️ `.delete-backup` apaga o histórico de backups; `.apagar-dados` apaga os dados
-atuais. São coisas diferentes: apagar o histórico não mexe nos dados.
+⚠️ `.delete-backup` apaga o histórico de backups locais; `.apagar-dados` apaga
+os dados atuais. São coisas diferentes: apagar o histórico não mexe nos dados.
+
+A pasta `backups/` contém o `.env` e os dados dos clientes, por isso está no
+`.gitignore` e não deve ser publicada. Para guardar os backups noutro volume,
+defina `BACKUP_DIR`.
 
 #### A sessão do WhatsApp sobrevive aos deploys
 
@@ -225,17 +222,14 @@ WhatsApp, portanto arranca já autenticado.
 > WhatsApp do bot. O token do Turso passa a ser uma credencial de acesso ao
 > próprio número — mantenha-o só no ambiente do host e nunca o partilhe.
 
-Por padrão a sessão **não** entra nos backups automáticos
-(`BACKUP_INCLUDE_SESSION=false`): um backup desatendido com a chave privada
+A sessão **não** entra no backup por padrão: um arquivo com a chave privada
 ficaria guardado sem ninguém dar por isso, e um restauro por engano podia
-substituí-la. Para um restauro de catástrofe auto-suficiente, ligue-o.
+substituí-la. Para incluir a sessão, use `.backup sessao`.
 
 | Variável | Padrão | O que faz |
 | --- | --- | --- |
-| `BACKUP_TARGET` | `turso` | Destino dos backups: `turso` ou `github` |
-| `BACKUP_INTERVAL_HOURS` | `1` | Intervalo do backup automático (0 desliga) |
-| `BACKUP_RETENTION` | `24` | Quantos backups manter no Turso |
-| `BACKUP_INCLUDE_SESSION` | `false` | Incluir a sessão nos backups automáticos |
+| `BACKUP_DIR` | `backups/` | Pasta local onde os backups são gravados |
+| `BACKUP_RETENTION` | `24` | Quantos backups locais manter |
 | `SESSION_SYNC_INTERVAL_MINUTES` | `15` | Intervalo do espelho da sessão |
 
 Se já tem estado em `database/*.json`, suba-o antes do primeiro arranque:
@@ -333,23 +327,10 @@ unblock command play video
 blocked commands
 ```
 
-O backup salva a pasta `database/` (créditos, pagamentos pendentes, avisos,
-prefixos, silenciados e restrições) e o `.env` em um arquivo compactado. Para
-sincronizar com um repositório GitHub, configure no ambiente, nunca no código:
-
-```sh
-GITHUB_TOKEN=ghp_...                 # token com escopo `repo` (ou use `.set-github-token`)
-GITHUB_REPOSITORY=dono/repo-privado  # destino do backup (padrão: `yanikuaite-commits/Servidor-`)
-GITHUB_BRANCH=main                   # opcional
-GITHUB_BACKUP_PATH=backups/kakashi-database.tar.gz  # opcional
-```
-
-O destino por padrão é `yanikuaite-commits/Servidor-`, um repositório privado
-separado do código: assim o histórico do projeto não guarda cada versão do
-arquivo para sempre.
-
-Use `.backup` para salvar os dados e `.restore` para restaurar. O repositório
-deve permanecer privado, pois o backup inclui as variáveis secretas do `.env`.
+O backup salva a pasta `database/` e o `.env` num arquivo compactado em
+`backups/`, na máquina onde o bot corre. Use `.backup` para salvar os dados e
+`.restore` para restaurar. O arquivo inclui variáveis secretas do `.env`, por
+isso `backups/` está no `.gitignore`.
 
 A sessão do WhatsApp (`assets/auth/baileys/`) NÃO entra no backup por padrão:
 são as chaves privadas do pareamento e quem tiver esse ficheiro fala pelo número
@@ -358,12 +339,6 @@ do bot. Para a incluir, é preciso pedir explicitamente com `.backup sessao`.
 No restauro a regra é a mesma: `.restore` recupera os dados e ignora a sessão
 que venha dentro do arquivo, para não substituir as chaves do bot em execução.
 Use `.restore sessao` apenas quando quiser mesmo trocar a sessão.
-
-Mantenha o repositório de destino privado: o arquivo leva o `.env`, e um
-repositório público publica esses segredos. O bot recusa o envio quando o
-destino é público — use um repositório privado ou, se souber o risco, defina
-`GITHUB_BACKUP_ALLOW_PUBLIC=true`. Para apagar o arquivo remoto, use
-`.delete-backup`.
 
 Os downloads por link usam a API do GenDownload via `axios`. Configure
 `GENDOWNLOAD_API_URL` com o endpoint POST `/api/extract` para usar uma instância

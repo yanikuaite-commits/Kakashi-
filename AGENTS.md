@@ -189,11 +189,9 @@ drivers, and `src/utils/database.js` owns the mirror (`initDatabase`,
   `initDatabase` restores it before `connect()`, so an ephemeral-disk host does
   not force a re-pair. It holds the number's PRIVATE KEYS: the remote token is
   effectively access to the WhatsApp account
-- **backups** live in the `kakashi_backups` table (one row per backup, with
-  retention), not as a GitHub commit, when `BACKUP_TARGET=turso` (default).
-  `.backup` flushes the pending mirror first so the archive includes the latest
-  writes. A Turso backup sits in the SAME database as the data: it undoes an
-  accidental delete, it does NOT survive losing the database
+- **backups** are local: `src/services/backup.js` writes a `.tar.gz` into
+  `BACKUP_DIR` (`backups/` by default), not into Turso or GitHub. `.backup`
+  reads the local files directly and does not touch the remote mirror
 - `.apagar-dados confirmar` wipes remote **and** disk, because wiping only one
   side lets the other restore it at boot; `config` is kept on both sides since
   it holds the destination credentials
@@ -263,27 +261,26 @@ repository paths, so a host that mounts its volume at `/data` only needs
   download plus the Baileys encrypted copy), so a 500 MB episode needs ~1 GB
   free. Check the host's disk and RAM before raising the limit.
 
-### Automatic backup
+### Backup manual
 
-`startBackupScheduler()` (`src/services/backup.js`) runs `createBackup()` every
-`BACKUP_INTERVAL_HOURS` (default 2). It is started in `src/index.js` next to
-`startRechargeSweeper`, so it only exists while the bot is connected.
+Não existe backup automático. `src/commands/owner/backup.js` chama
+`createBackup()` apenas quando o dono usa `.backup`; não há agendador em
+`src/index.js` nem intervalo configurável.
 
-- the automatic backup is always `includeAuth: false`: an unattended archive must
-  never carry the WhatsApp private keys. The owner asks for those with
-  `.backup sessao`
-- `BACKUP_INTERVAL_HOURS=0` (or any non-positive/invalid value) disables the
-  cycle; the backup goes back to manual only
-- the last run is recorded in `database/backup-state.json` (`lastBackupAt`,
-  `lastBackupOk`, `lastBackupError`). The state is what stops a redeploy from
-  committing a backup on every restart: a run happens at boot only when the
-  interval has already elapsed. A failed run is also recorded, so a broken token
-  does not retry on every boot
-- failures are logged and swallowed: the cycle must never crash the bot or
-  interrupt the WhatsApp connection
-- `shouldBackupNow()` and `backupIntervalMs()` are pure and exported for tests,
-  and `startBackupScheduler({ runBackup })` takes an injectable runner, so the
-  scheduling is exercised without uploading anything to GitHub
+- o backup é gravado em `BACKUP_DIR` (`backups/` na raiz do projeto por
+  padrão): um `.tar.gz` local, sem Turso nem GitHub. `backups/` está no
+  `.gitignore` porque leva o `.env` e os dados dos clientes
+- o backup manual é `includeAuth: false` por padrão: o arquivo não leva as
+  chaves privadas do WhatsApp sem pedido. O dono pede-as com `.backup sessao`
+- `BACKUP_RETENTION` (24) limita quantos arquivos ficam em `backups/`; a poda
+  corre depois de cada backup novo
+- `.restore listar` lista os backups locais, `.restore <id>` restaura um e
+  `.delete-backup <id>` apaga um; sem id, `.delete-backup` apaga todos
+- o último resultado é registado em `database/backup-state.json`
+  (`lastBackupAt`, `lastBackupOk`, `lastBackupError`, `lastDestination`) para o
+  painel mostrar quando foi o último backup e se correu bem
+- uma falha também é registada, para o painel mostrar o erro; a falha não apaga
+  um arquivo local que já tenha sido criado
 
 ## MESSAGE_THEME
 
@@ -594,11 +591,9 @@ the owner command, and `src/commands/owner/restore.js` pulls it back.
 
 What goes into the archive, and what does not:
 
-- `database/` — always. This is where the credits live
-  (`database/credits.json`, `readCreditsAccounts`), plus the pending payment
-  confirmations (`database/pending-recharges.json`), warns, prefixes, muted
-  users and restrictions. **Anything the credits feature writes is backed up,
-  because the whole folder travels.**
+- `database/` — always. This is where the VIP state (`vip.json`), group plans
+  (`group-plans.json`), warns, prefixes, muted users and restrictions live.
+  **The whole folder travels.**
 - `.env` — always. It carries the secrets.
 - `assets/auth/baileys/` — **only with explicit authorisation**, via
   `.backup sessao`. These are the pairing private keys: whoever holds the
@@ -612,31 +607,16 @@ What goes into the archive, and what does not:
   session is left untouched. Restoring the session of an old or foreign archive
   is how a bot ends up unable to talk.
 
-Destination: with `GITHUB_TOKEN` set it uploads to
-`GITHUB_REPOSITORY`/`GITHUB_BACKUP_PATH` (`backups/kakashi-database.tar.gz` on
-`main`). The default repository is `yanikuaite-commits/Servidor-`, a private
-repo kept apart from the code so the project history does not accumulate one
-copy of the archive per backup; `GITHUB_REPOSITORY` overrides it. Without a
-token the archive stays local in `/tmp`. There is no scheduler — only the owner
-command triggers it.
+Destination: `BACKUP_DIR` (`backups/` at the project root by default), on the
+machine where the bot runs. Nothing is uploaded to Turso or GitHub. The folder
+is in `.gitignore` because the archive carries the `.env` and customer data.
 
-The upload **refuses a public destination** (`assertBackupDestinationIsPrivate`
-→ `publicDestinationError`): it reads the repository and aborts before sending.
-The archive carries the `.env` (and the session when `.backup sessao` is used),
-so a public destination would publish secrets, and the GitHub commit history
-keeps the blob after deletion. `GITHUB_BACKUP_ALLOW_PUBLIC=true` overrides the
-refusal for an owner who accepts the risk. Keep `GITHUB_REPOSITORY` pointing at
-a private repository.
-
-A note on the refusal's blind spot: a token that cannot *read* the repository
-(no `repo` scope) gets a 404, which the guard reports as a failure to reach the
-repository rather than as "public". The send is still aborted, so the failure is
-on the safe side, but a `404 Not Found` while the destination is private usually
-means the token lacks scope, not that the repo is missing.
-
-`.delete-backup` (`deleteRemoteBackup`) removes the remote file on request.
-Deleting does not undo a publication: the commit history keeps the blob, so
-secrets from an already-public archive must be rotated.
+- `BACKUP_RETENTION` (24) limits how many local archives stay; pruning runs
+  after each new backup
+- `.restore` restores the newest local archive, `.restore <id>` a specific one,
+  `.restore listar` lists them, and `.restore sessao` includes the session
+- `.delete-backup` removes all local archives; `.delete-backup <id>` removes one
+- deleting a local archive does not touch the current data
 
 ## GUIDED_MENU
 
@@ -1263,9 +1243,9 @@ authenticated channel.
 - `src/services/activity.js` records command counters, known users and the audit
   events (commands, bans, backups, denied access). The lists are capped
   (`MAX_EVENTS`, `MAX_USERS`, `MAX_COMMANDS`) because this file goes into the
-  backup every 2 hours and cannot grow forever.
+  backup manual and cannot grow forever.
 - `startSystemSampler()` (in `src/services/dashboard.js`, wired in
-  `src/index.js` next to `startBackupScheduler()`) takes a RAM/CPU sample every
+  `src/index.js`) takes a RAM/CPU sample every
   5 minutes and keeps 24h, which is what the charts plot. The first sample is
   immediate so the chart is not empty right after a deploy.
 - `CPU` is the one metric that cannot be read instantly: `os.cpus()` returns

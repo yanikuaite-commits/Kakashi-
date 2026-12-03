@@ -1,9 +1,5 @@
-import { BACKUP_TARGET, PREFIX } from "../../config.js";
-import {
-  listTursoBackupHistory,
-  restoreBackup,
-  restoreBackupFromTurso,
-} from "../../services/backup.js";
+import { PREFIX } from "../../config.js";
+import { listLocalBackups, restoreBackup } from "../../services/backup.js";
 
 /** Data legível para a lista de backups disponíveis. */
 function formatarData(iso) {
@@ -16,7 +12,7 @@ function formatarData(iso) {
 
 export default {
   name: "restore",
-  description: "Restaura os dados do bot a partir do backup mais recente.",
+  description: "Restaura os dados do bot a partir de um backup local.",
   commands: ["restore", "restaurar"],
   usage: `${PREFIX}restore [sessao|listar|<id>]`,
   handle: async ({ args, sendWaitReply, sendSuccessReply, sendReply }) => {
@@ -25,28 +21,21 @@ export default {
     // Listar antes de restaurar: sem isto o dono restaurava às cegas, sem saber
     // que versões existem nem quando foram feitas.
     if (opcoes.includes("listar") || opcoes.includes("lista")) {
-      if (BACKUP_TARGET !== "turso") {
-        await sendReply(
-          "A listagem de backups só existe para o Turso. Com `BACKUP_TARGET=github` há um único arquivo no repositório.",
-        );
+      const backups = await listLocalBackups();
+
+      if (!backups.length) {
+        await sendReply("Não há backups locais. Use .backup para criar um.");
         return;
       }
 
-      const historico = await listTursoBackupHistory();
-
-      if (!historico.length) {
-        await sendReply("Não há backups guardados no Turso.");
-        return;
-      }
-
-      const linhas = historico.map(
+      const linhas = backups.map(
         (item) =>
           `• *#${item.id}* — ${formatarData(item.createdAt)} ` +
           `(${Math.round(item.size / 1024)} KB${item.includesSession ? ", com sessão" : ""})`,
       );
 
       await sendReply(
-        `📦 *Backups disponíveis* (${historico.length}):\n\n${linhas.join("\n")}\n\n` +
+        `📦 *Backups locais* (${backups.length}):\n\n${linhas.join("\n")}\n\n` +
           `Para restaurar um: ${PREFIX}restore <id>\n` +
           `Para o mais recente: ${PREFIX}restore`,
       );
@@ -59,23 +48,13 @@ export default {
     // Um número é um id de backup específico; sem ele, o mais recente.
     const id = Number(args.find((arg) => /^\d+$/.test(arg)) || 0);
 
-    const alvo =
-      BACKUP_TARGET === "turso"
-        ? id
-          ? `Turso (#${id})`
-          : "Turso"
-        : "GitHub";
-
     await sendWaitReply(
       includeAuth
-        ? `Restaurando dados E sessão do WhatsApp do ${alvo}...`
-        : `Restaurando dados do ${alvo}...`,
+        ? "Restaurando dados E sessão do WhatsApp do backup local..."
+        : "Restaurando dados do backup local...",
     );
 
-    const result =
-      BACKUP_TARGET === "turso"
-        ? await restoreBackupFromTurso({ id, includeAuth })
-        : await restoreBackup({ includeAuth });
+    const result = await restoreBackup({ id, includeAuth });
 
     const sessao = result.includesSession
       ? "\n⚠️ A sessão do WhatsApp foi substituída. Se o bot não falar, apague assets/auth/baileys/ e pareie de novo."

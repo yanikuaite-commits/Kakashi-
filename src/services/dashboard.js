@@ -5,7 +5,7 @@
  *
  * - sistema: RAM, CPU, disco, uptime, versão, processos;
  * - banco de dados: nº de registos e tamanho por ficheiro, integridade;
- * - backup: último resultado, destino e estado do agendador;
+ * - backup: último resultado manual, destino e ficheiros locais;
  * - gráficos: RAM das últimas 24h, top de comandos, atividade por hora,
  *   usuários novos nos últimos 7 dias.
  *
@@ -20,7 +20,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DATABASE_DIR } from "../config.js";
+import { BACKUP_DIR, DATABASE_DIR } from "../config.js";
 import {
   readBackupState,
   readSystemSamples,
@@ -235,10 +235,10 @@ export function databaseStatus(dir = DATABASE_DIR) {
   return { ficheiros, totalBytes, totalRegistos, ilegiveis };
 }
 
-/** Estado do backup, do agendador e do destino remoto. */
+/** Estado do último backup manual e do destino local. */
 export function backupStatus() {
   const state = readBackupState();
-  const pasta = path.resolve(process.cwd(), "backups");
+  const pasta = BACKUP_DIR;
 
   let local = [];
   try {
@@ -251,7 +251,7 @@ export function backupStatus() {
     ultimo: state.lastBackupAt || "",
     ok: state.lastBackupOk === true,
     erro: state.lastBackupError || "",
-    destino: state.lastDestination || "",
+    destino: state.lastDestination || BACKUP_DIR,
     arquivosLocais: local.length,
   };
 }
@@ -260,7 +260,7 @@ export function backupStatus() {
  * Regista uma amostra de sistema (RAM/CPU/disco) para os gráficos.
  *
  * Podado a `MAX_SAMPLES` e à janela de 24h: o ficheiro alimenta o painel, não é
- * um histórico de longo prazo, e entra no backup a cada 2h.
+ * um histórico de longo prazo, e entra no próximo backup manual.
  */
 export function recordSystemSample() {
   const agora = Date.now();
@@ -339,7 +339,7 @@ export function activeAlerts(status = systemStatus()) {
       nivel: "aviso",
       icone: "☁️",
       texto: `Último backup falhou: ${backup.erro || "motivo não registado"}`,
-      acao: "confirma o token do GitHub com `.set-github-token`",
+      acao: "confirma se a pasta backups/ tem espaço e permissão de escrita",
     });
   }
 
@@ -359,9 +359,7 @@ export function activeAlerts(status = systemStatus()) {
 /**
  * Amostras de sistema para os gráficos do painel.
  *
- * Separado do `startBackupScheduler` de propósito: o backup fala com o GitHub e
- * pode falhar por rede; as amostras são só leitura local. Um erro num não pode
- * calar o outro.
+ * As amostras são só leitura local: um erro num não pode calar o painel.
  *
  * @returns {NodeJS.Timeout}
  */

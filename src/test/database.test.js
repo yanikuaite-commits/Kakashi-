@@ -470,7 +470,7 @@ describe("Database Functions", () => {
       assert.strictEqual(token, testToken);
     });
 
-    it("should set and get GitHub token for the backup", () => {
+    it("should set and get the reserved GitHub token", () => {
       const testToken = "test_github_token_" + Date.now();
       database.setGithubToken(testToken);
       assert.strictEqual(database.getGithubToken(), testToken);

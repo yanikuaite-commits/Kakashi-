@@ -1,44 +1,45 @@
 import { PREFIX } from "../../config.js";
-import {
-  deleteRemoteBackup,
-  deleteTursoBackupHistory,
-  listTursoBackupHistory,
-} from "../../services/backup.js";
+import { InvalidParameterError } from "../../errors/index.js";
+import { deleteLocalBackups, listLocalBackups } from "../../services/backup.js";
 
 export default {
   name: "delete-backup",
-  description: "Apaga o histórico de backups do Turso (ou do GitHub).",
+  description: "Apaga os backups locais guardados na pasta backups/.",
   commands: ["delete-backup", "apagar-backup"],
-  usage: `${PREFIX}delete-backup [turso|github]`,
+  usage: `${PREFIX}delete-backup [tudo|<id>]`,
   handle: async ({ args, sendWaitReply, sendSuccessReply }) => {
-    const alvo = args[0]?.toLowerCase();
+    const alvo = String(args[0] || "").toLowerCase();
+    const id = /^\d+$/.test(alvo) ? Number(alvo) : 0;
 
-    // Sem argumento, o padrão é o Turso: é onde os backups passam a viver.
-    if (alvo === "github") {
-      await sendWaitReply("Apagando o backup do GitHub...");
-      const result = await deleteRemoteBackup();
-      await sendSuccessReply(
-        `Backup apagado de ${result.destination}.\n` +
-          "Nota: o ficheiro continua no histórico de commits. Se o repositório já foi público, os segredos que iam no arquivo devem ser considerados comprometidos e trocados.",
-      );
+    if (alvo && alvo !== "tudo" && !id) {
+      throw new InvalidParameterError("Use `.delete-backup` para apagar todos ou `.delete-backup <id>` para apagar um.");
+    }
+
+    const backups = await listLocalBackups();
+
+    if (!backups.length) {
+      await sendSuccessReply("Não há backups locais para apagar.");
       return;
     }
 
-    await sendWaitReply("Apagando os backups do Turso...");
+    if (id) {
+      const escolhido = backups.find((backup) => backup.id === id);
+      if (!escolhido) {
+        await sendSuccessReply(`Não existe backup local #${id}.`);
+        return;
+      }
 
-    const antes = await listTursoBackupHistory();
-
-    if (!antes.length) {
-      await sendSuccessReply("Não há backups guardados no Turso.");
+      await sendWaitReply(`Apagando o backup local #${id}...`);
+      const apagados = await deleteLocalBackups({ id });
+      await sendSuccessReply(`${apagados} backup(s) apagado(s) de backups/.`);
       return;
     }
 
-    const apagados = await deleteTursoBackupHistory();
-
+    await sendWaitReply("Apagando todos os backups locais...");
+    const apagados = await deleteLocalBackups();
     await sendSuccessReply(
-      `${apagados} backup(s) apagado(s) do Turso.\n\n` +
-        "⚠️ Isto apaga o HISTÓRICO de backups, não os dados atuais. Os dados continuam na tabela de estado.\n" +
-        "Use `.apagar-dados` se quiser apagar os dados.",
+      `${apagados} backup(s) apagado(s) de backups/.\n\n` +
+        "⚠️ Isto apaga o HISTÓRICO de backups, não os dados atuais.",
     );
   },
 };

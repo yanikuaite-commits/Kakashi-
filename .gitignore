@@ -29,3 +29,6 @@ database/vip.json
 database/group-plans.json
 database/rate-limit.json
 .aider*
+
+# Backups locais (podem conter o .env e os dados dos clientes)
+backups/

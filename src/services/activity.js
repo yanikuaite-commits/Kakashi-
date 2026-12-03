@@ -9,7 +9,7 @@
  *   negados) — a auditoria que o painel mostra em "Logs".
  *
  * O registo é limitado de propósito (`MAX_EVENTS`, `MAX_USERS`): este ficheiro
- * entra no backup a cada 2h, por isso não pode crescer sem fim. O que sai da
+ * entra no próximo backup manual, por isso não pode crescer sem fim. O que sai da
  * lista é o mais antigo, que é o menos útil num painel.
  *
  * @author Dev Yanik
