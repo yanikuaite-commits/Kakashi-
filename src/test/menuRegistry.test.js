@@ -147,6 +147,71 @@ test("todo comando carregado tem entrada no menu guiado", async () => {
   );
 });
 
+test("cada função fica uma única vez, só na sua categoria", () => {
+  // Menu guiado: nada de entradas repetidas nem comando em duas categorias.
+  const ids = new Set();
+  const porComando = new Map();
+
+  for (const funcao of FUNCTIONS) {
+    const chave = `${funcao.categoria}:${funcao.id}`;
+    assert.ok(!ids.has(chave), `função repetida no menu guiado: ${chave}`);
+    ids.add(chave);
+
+    if (!porComando.has(funcao.comando)) {
+      porComando.set(funcao.comando, new Set());
+    }
+    porComando.get(funcao.comando).add(funcao.categoria);
+  }
+
+  for (const [comando, categorias] of porComando) {
+    assert.equal(
+      categorias.size,
+      1,
+      `comando "${comando}" em mais de uma categoria no guiado: ${[...categorias].join(", ")}`,
+    );
+  }
+
+  // Menu de texto: o mesmo comando também não pode estar em duas categorias
+  // (era o caso de `exemplos-de-mensagens`, em Geral e em Dev).
+  const noTexto = new Map();
+
+  for (const categoria of MENU_CATEGORIES) {
+    for (const [usage] of categoria.commands) {
+      const comando = usage.split(" ")[0];
+      if (!noTexto.has(comando)) noTexto.set(comando, new Set());
+      noTexto.get(comando).add(categoria.key);
+    }
+  }
+
+  for (const [comando, categorias] of noTexto) {
+    assert.equal(
+      categorias.size,
+      1,
+      `comando "${comando}" em mais de uma categoria no texto: ${[...categorias].join(", ")}`,
+    );
+  }
+
+  // E onde os dois catálogos listam o mesmo comando, é a mesma categoria.
+  for (const funcao of FUNCTIONS) {
+    const categoriasTexto = noTexto.get(funcao.comando);
+    if (!categoriasTexto) continue;
+    assert.ok(
+      categoriasTexto.has(funcao.categoria),
+      `"${funcao.comando}": texto=[${[...categoriasTexto].join(", ")}] guiado=${funcao.categoria}`,
+    );
+  }
+});
+
+test("toda categoria tem descrição própria (sem cair no genérico)", () => {
+  for (const categoria of CATEGORIES) {
+    assert.notEqual(
+      categoria.descricao,
+      "Funções do bot.",
+      `categoria "${categoria.id}" sem descrição própria`,
+    );
+  }
+});
+
 test("toda categoria do menu de texto existe no fluxo guiado", () => {
   const ids = new Set(CATEGORIES.map((categoria) => categoria.id));
   for (const categoria of MENU_CATEGORIES) {
