@@ -9,7 +9,8 @@ export const MENU_CATEGORIES = [
     commands: [
       ["ping", "testar o bot"],
       ["suporte <pergunta>", "pedir ajuda"],
-      ["exemplos-de-mensagens", "exemplos avançados"],
+      // `exemplos-de-mensagens` fica só em `dev` (exemplos de desenvolvedor,
+      // restrito ao dono): cada comando aparece numa única categoria.
     ],
   },
   {

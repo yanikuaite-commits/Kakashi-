@@ -44,7 +44,7 @@ import { encontrarAudio } from "../services/kakashiAudio.js";
 
 /** Mini descrição de cada categoria (obrigatória para todas). */
 const DESCRICOES = {
-  geral: "🌐 Estado do bot, suporte e exemplos avançados de mensagens.",
+  geral: "🌐 Estado do bot e suporte.",
   util: "🛠️ Utilidades rápidas: CEP, links e citações fictícias.",
   texto: "🔤 Figurinhas de texto: animadas, estáticas e Brat.",
   info: "🌍 Informações do bot, do seu perfil e do seu ID.",
@@ -53,6 +53,7 @@ const DESCRICOES = {
   midia: "📲 Converte mídia: áudio, GIF, imagem e transcrição.",
   download: "📥 Baixe vídeos e músicas das redes sociais, sem marca d'água quando possível.",
   anime: "🍿 Animes (Meus Animes): escolha o episódio e a qualidade para baixar.",
+  cinema: "🎬 Séries, doramas e filmes do Saimo TV.",
   protecao: "🛡️ Admin: anti-link, anti-porn e outras travas do grupo.",
   admin: "👮 Administração do grupo: ban, mute, avisos e limpeza.",
   sticker: "🎨 Figurinhas: cria, renomeia e gera com IA.",
@@ -562,9 +563,10 @@ export const FUNCTIONS = [
     exemplo: "Duna A Profecia",
   }),
 
-  /* ═══════════ VIP (estado e tabela principal) ═══════════ */
+  /* ═══════════ VIP (tabela principal e ajuda) ═══════════ */
+  // `conta` já está declarado acima (secção de créditos): cada função fica
+  // uma única vez, na sua categoria — sem repetir a entrada aqui.
   ...[
-    ["conta", "Estado do VIP", "Mostra o VIP privado ou o plano do grupo."],
     ["tabela", "Tabela de planos", "Mostra a tabela principal de planos."],
     ["help", "Ajuda", "Ajuda sobre comandos, VIP privado e VIP de grupo."],
   ].map(([comando, titulo, descricao]) =>
@@ -747,15 +749,14 @@ export const FUNCTIONS = [
   }),
   ...[
     ["banir", "Banir do bot", "Envie: lid [1h|1d|7d|30d] [motivo]."],
-    ["set-prefix", "Mudar prefixo", "Envie o novo símbolo de prefixo."],
+    // `set-prefix`, `block-command` e `unblock-command` já estão declarados
+    // acima, no bloco do dono: não repetir aqui (uma entrada por função).
     ["set-github-token", "Chave do GitHub", "Envie a chave reservada (ou 'remover')."],
     ["set-spider-api-token", "Chave do Spider X", "Envie a chave da API do Spider (ou 'remover')."],
     ["set-groq-api-token", "Chave da Groq", "Envie a chave da IA, transcrição e suporte."],
     ["set-gemini-api-token", "Chave do Gemini", "Envie a chave da geração de imagem."],
     ["set-linker-api-token", "Chave do Linker", "Envie a chave do gerar-link."],
     ["set-hf-token", "Chave da Hugging Face", "Envie a chave da Hugging Face."],
-    ["block-command", "Bloquear comando", "Envie o nome do comando a bloquear."],
-    ["unblock-command", "Desbloquear comando", "Envie o nome do comando a desbloquear."],
     ["exec", "Executar no terminal", "Envie o comando de terminal a executar."],
     ["apagar-dados", "Apagar dados", "Envie 'confirmar' para apagar TODOS os dados."],
   ].map(([comando, titulo, descricao]) =>
@@ -779,7 +780,7 @@ export const FUNCTIONS = [
   ...[
     ["on", "Ligar no grupo", "Ativa o bot neste grupo."],
     ["off", "Desligar no grupo", "Desativa o bot neste grupo."],
-    ["blocked-commands", "Comandos bloqueados", "Lista os comandos bloqueados."],
+    // `blocked-commands` já está no primeiro bloco do dono (acima).
     ["testing", "Teste", "Comando de testes do dono."],
   ].map(([comando, titulo, descricao]) =>
     entry("dono", comando, comando, {
